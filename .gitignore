@@ -1,2 +1,32 @@
+# Environment variables
 .env
-frontend/c
+.env.*
+!.env.example
+
+# Python
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+
+# Node / React
+node_modules/
+frontend-react/node_modules/
+frontend-react/dist/
+dist/
+build/
+npm-debug.log*
+
+# Database & local storage
+*.db
+*.sqlite
+*.sqlite3
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

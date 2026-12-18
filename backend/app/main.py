@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.endpoints.audio import router as audio_router
 from app.api.endpoints.chat import router as chat_router
 from app.api.endpoints.users import router as users_router
 from app.core.config import settings
@@ -31,3 +32,4 @@ app.add_middleware(
 
 app.include_router(users_router, prefix="/api/users", tags=["Users"])
 app.include_router(chat_router, prefix="/api/chat", tags=["Chat"])
+app.include_router(audio_router, prefix="/api", tags=["Audio"])

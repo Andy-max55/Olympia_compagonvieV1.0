@@ -1,5 +1,6 @@
 fastapi
 uvicorn
+python-multipart
 pydantic
 pydantic-settings
 python-dotenv
@@ -8,3 +9,4 @@ sqlalchemy
 langchain
 langchain-google-genai
 google-api-core
+google-generativeai
