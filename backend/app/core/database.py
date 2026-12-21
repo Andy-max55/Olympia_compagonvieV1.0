@@ -1,23 +1,57 @@
-"""Couche d'accès à la base de données SQLite locale + migrations additives idempotentes."""
+"""Couche d'accès à la base de données (PostgreSQL/Neon en prod, SQLite en fallback local)."""
 
 from __future__ import annotations
 
 from collections.abc import Generator
 from pathlib import Path
+from typing import Any
 
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.orm import DeclarativeMeta, Session, declarative_base, sessionmaker
 
+from app.core.config import settings
+
 _BACKEND_ROOT: Path = Path(__file__).resolve().parents[2]
 _DATABASE_FILE: Path = _BACKEND_ROOT / "compagnon.db"
-_DATABASE_URL: str = f"sqlite:///{_DATABASE_FILE.as_posix()}"
+_DEFAULT_SQLITE_URL: str = f"sqlite:///{_DATABASE_FILE.as_posix()}"
 
-engine: Engine = create_engine(
-    _DATABASE_URL,
-    connect_args={"check_same_thread": False},
-    echo=False,
-    pool_pre_ping=True,
-)
+
+def resolve_database_url(configured_url: str | None = None) -> str:
+    """Retourne l'URL SQLAlchemy active (PostgreSQL Neon si configurée, sinon SQLite local)."""
+    raw = (configured_url if configured_url is not None else settings.DATABASE_URL) or ""
+    cleaned = raw.strip()
+    if not cleaned:
+        return _DEFAULT_SQLITE_URL
+    if cleaned.startswith("postgres://"):
+        return "postgresql+psycopg://" + cleaned[len("postgres://") :]
+    if cleaned.startswith("postgresql://"):
+        return "postgresql+psycopg://" + cleaned[len("postgresql://") :]
+    return cleaned
+
+
+def is_sqlite_url(database_url: str) -> bool:
+    """Indique si l'URL cible une base SQLite."""
+    return database_url.startswith("sqlite")
+
+
+def build_engine(database_url: str) -> Engine:
+    """Construit un moteur SQLAlchemy adapté au SGBD (SQLite ou PostgreSQL/Neon)."""
+    kwargs: dict[str, Any] = {
+        "echo": False,
+        "pool_pre_ping": True,
+    }
+    if is_sqlite_url(database_url):
+        kwargs["connect_args"] = {"check_same_thread": False}
+    else:
+        # Neon serverless ferme les connexions inactives : pool_recycle + pool_pre_ping évitent les drops.
+        kwargs["pool_size"] = 5
+        kwargs["max_overflow"] = 10
+        kwargs["pool_recycle"] = 300
+    return create_engine(database_url, **kwargs)
+
+
+DATABASE_URL: str = resolve_database_url()
+engine: Engine = build_engine(DATABASE_URL)
 
 SessionLocal: sessionmaker[Session] = sessionmaker(
     autocommit=False,
@@ -29,7 +63,13 @@ Base: DeclarativeMeta = declarative_base()
 
 
 def ensure_schema(target_engine: Engine = engine) -> None:
-    """Applique les migrations additives simples sur SQLite si nécessaire."""
+    """Applique les migrations additives simples sur SQLite uniquement.
+
+    Sur PostgreSQL (Neon), le schéma est géré par Alembic (`alembic upgrade head`).
+    """
+    if target_engine.dialect.name != "sqlite":
+        return
+
     with target_engine.begin() as conn:
         columns = {
             row[1]

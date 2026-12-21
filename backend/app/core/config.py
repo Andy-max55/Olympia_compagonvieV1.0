@@ -50,6 +50,13 @@ class Settings(BaseSettings):
         default=None,
         description="Clé API Google Gemini, fournie uniquement par l'environnement.",
     )
+    DATABASE_URL: str | None = Field(
+        default=None,
+        description=(
+            "URL SQLAlchemy/PostgreSQL (ex: Neon postgresql://...?sslmode=require). "
+            "Laisser vide en local pour utiliser SQLite (backend/compagnon.db)."
+        ),
+    )
     JWT_SECRET_KEY: str = Field(
         ...,
         min_length=32,
@@ -72,6 +79,14 @@ class Settings(BaseSettings):
     RESEND_API_KEY: str | None = Field(default=None)
     EMAIL_FROM: str = Field(default="Olympia <no-reply@olympia.local>")
 
+    # Rate limiting distribué (Upstash Redis REST API — fallback mémoire en local)
+    UPSTASH_REDIS_REST_URL: str | None = Field(default=None)
+    UPSTASH_REDIS_REST_TOKEN: str | None = Field(default=None)
+
+    # Observabilité & monitoring d'erreurs (Sentry — désactivé si vide)
+    SENTRY_DSN: str | None = Field(default=None)
+    ENVIRONMENT: str = Field(default="development")
+
     # Google OAuth 2.0 (PKCE)
     GOOGLE_OAUTH_CLIENT_ID: str | None = Field(default=None)
     GOOGLE_OAUTH_CLIENT_SECRET: str | None = Field(default=None)
@@ -91,7 +106,11 @@ class Settings(BaseSettings):
 
     @field_validator(
         "GOOGLE_API_KEY",
+        "DATABASE_URL",
         "RESEND_API_KEY",
+        "UPSTASH_REDIS_REST_URL",
+        "UPSTASH_REDIS_REST_TOKEN",
+        "SENTRY_DSN",
         "GOOGLE_OAUTH_CLIENT_ID",
         "GOOGLE_OAUTH_CLIENT_SECRET",
         "GOOGLE_OAUTH_REDIRECT_URI",
@@ -105,6 +124,31 @@ class Settings(BaseSettings):
     @classmethod
     def _normalize_optional_secrets(cls, value: object) -> object:
         return _empty_to_none(value)
+
+    @field_validator("DATABASE_URL")
+    @classmethod
+    def _normalize_database_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if value.startswith("postgres://"):
+            return "postgresql+psycopg://" + value[len("postgres://") :]
+        if value.startswith("postgresql://"):
+            return "postgresql+psycopg://" + value[len("postgresql://") :]
+        if value.startswith("postgresql+psycopg://") or value.startswith("sqlite:///"):
+            return value
+        raise ValueError(
+            "DATABASE_URL non supportée : utiliser postgresql:// (Neon/Postgres) ou sqlite:///."
+        )
+
+    @field_validator("UPSTASH_REDIS_REST_URL")
+    @classmethod
+    def _validate_upstash_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.rstrip("/")
+        if not cleaned.startswith("https://"):
+            raise ValueError("UPSTASH_REDIS_REST_URL doit impérativement utiliser HTTPS.")
+        return cleaned
 
     @field_validator("JWT_SECRET_KEY", mode="before")
     @classmethod
