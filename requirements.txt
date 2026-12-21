@@ -12,3 +12,4 @@ google-api-core
 google-genai
 PyJWT
 pytest
+webauthn

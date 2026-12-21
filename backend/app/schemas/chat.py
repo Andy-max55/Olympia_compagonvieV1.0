@@ -20,6 +20,11 @@ class ChatRequest(BaseModel):
         max_length=4000,
         description="Message adressé à l'agent.",
     )
+    conversation_id: str | None = Field(
+        default=None,
+        max_length=64,
+        description="Identifiant optionnel de la conversation existante.",
+    )
 
     @field_validator("message")
     @classmethod
@@ -36,3 +41,11 @@ class ChatResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     advice: str = Field(..., min_length=1, description="Conseil généré pour l'utilisateur.")
+    conversation_id: str | None = Field(
+        default=None,
+        description="Identifiant de la conversation persistée.",
+    )
+    title: str | None = Field(
+        default=None,
+        description="Titre de la conversation.",
+    )

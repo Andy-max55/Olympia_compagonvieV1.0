@@ -1,4 +1,4 @@
-"""Sécurité applicative : hachage de mots de passe (PBKDF2) et JWT HS256."""
+"""Sécurité applicative : PBKDF2, JWT HS256, Cookies HttpOnly, OTP & States signés."""
 
 from __future__ import annotations
 
@@ -7,11 +7,11 @@ import hashlib
 import hmac
 import secrets
 from datetime import datetime, timedelta, timezone
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
 
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -25,6 +25,8 @@ _SALT_BYTES = 16
 _JWT_ALGORITHM = "HS256"
 _JWT_ISSUER = "olympia-api"
 
+REFRESH_COOKIE_NAME = "olympia_refresh"
+
 _AUTH_ERROR = HTTPException(
     status_code=status.HTTP_401_UNAUTHORIZED,
     detail="Authentification invalide ou expirée.",
@@ -32,6 +34,21 @@ _AUTH_ERROR = HTTPException(
 )
 
 bearer_scheme = HTTPBearer(auto_error=False)
+
+
+def sha256_hex(raw: str) -> str:
+    """Retourne l'empreinte SHA-256 hexadécimale d'un jeton ou code OTP."""
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def generate_otp_code() -> str:
+    """Génère un code numérique cryptographiquement sûr à 6 chiffres."""
+    return f"{secrets.randbelow(1_000_000):06d}"
+
+
+def generate_opaque_token() -> str:
+    """Génère un jeton opaque haute entropie (pour refresh token / PKCE)."""
+    return secrets.token_urlsafe(48)
 
 
 def hash_password(password: str) -> str:
@@ -72,8 +89,6 @@ def verify_password(password: str, stored_hash: str) -> bool:
     return hmac.compare_digest(candidate_dk, expected_dk)
 
 
-# Hash factice généré une fois au chargement pour limiter les attaques temporelles
-# lorsqu'un e-mail inconnu est testé sur /api/auth/login.
 _DUMMY_PASSWORD_HASH: str = hash_password(secrets.token_urlsafe(24))
 
 
@@ -113,6 +128,67 @@ def decode_access_token(token: str) -> str:
         raise
     except (jwt.PyJWTError, ValueError, TypeError):
         raise _AUTH_ERROR from None
+
+
+def create_signed_state(data: dict[str, Any], expires_seconds: int = 600) -> str:
+    """Signe un jeton temporaire (OAuth state/PKCE ou challenge WebAuthn)."""
+    now = datetime.now(timezone.utc)
+    payload = {
+        **data,
+        "iss": f"{_JWT_ISSUER}:state",
+        "iat": now,
+        "exp": now + timedelta(seconds=expires_seconds),
+    }
+    return jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=_JWT_ALGORITHM)
+
+
+def verify_signed_state(token: str, expected_purpose: str) -> dict[str, Any]:
+    """Vérifie un jeton temporaire signé et son ``purpose``."""
+    try:
+        payload = jwt.decode(
+            token,
+            settings.JWT_SECRET_KEY,
+            algorithms=[_JWT_ALGORITHM],
+            issuer=f"{_JWT_ISSUER}:state",
+            options={"require": ["exp", "iat", "iss", "purpose"]},
+        )
+        if payload.get("purpose") != expected_purpose:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Jeton de vérification invalide.",
+            )
+        return payload
+    except HTTPException:
+        raise
+    except jwt.PyJWTError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Session temporaire expirée ou invalide. Recommence l'opération.",
+        ) from None
+
+
+def set_refresh_cookie(response: Response, raw_token: str, max_age_seconds: int) -> None:
+    """Pose le refresh token dans un cookie HttpOnly (inaccessible au JavaScript)."""
+    response.set_cookie(
+        key=REFRESH_COOKIE_NAME,
+        value=raw_token,
+        max_age=max_age_seconds,
+        httponly=True,
+        secure=settings.COOKIE_SECURE,
+        samesite="lax",
+        path="/api/auth",
+    )
+
+
+def clear_refresh_cookie(response: Response) -> None:
+    """Supprime le cookie HttpOnly de session."""
+    response.delete_cookie(
+        key=REFRESH_COOKIE_NAME,
+        httponly=True,
+        secure=settings.COOKIE_SECURE,
+        samesite="lax",
+        path="/api/auth",
+    )
 
 
 def get_current_user_id(

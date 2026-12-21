@@ -28,6 +28,7 @@ from app.agents import memory as memory_module
 from app.agents import tools as tools_module
 from app.agents.life_coach import LifeCoachAgent
 from app.agents.memory import should_extract_memory
+from app.api.endpoints import chat as chat_module
 from app.api.endpoints import programs as programs_module
 from app.core.database import Base, ensure_schema, get_db
 from app.core.rate_limit import reset_all_rate_limiters
@@ -62,6 +63,7 @@ def isolated_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
             db.close()
 
     app.dependency_overrides[get_db] = _override_get_db
+    monkeypatch.setattr(chat_module, "SessionLocal", TestingSessionLocal)
     monkeypatch.setattr(memory_module, "SessionLocal", TestingSessionLocal)
     monkeypatch.setattr(tools_module, "SessionLocal", TestingSessionLocal)
     life_coach_module.session_history.clear()
@@ -177,7 +179,44 @@ def test_perf_chat_stream_requires_jwt_and_emits_sse(isolated_env, monkeypatch: 
         for line in body.splitlines()
         if line.startswith("data: ")
     ]
-    assert events == [{"delta": "Bonjour "}, {"delta": "athlète !"}, {"done": True}]
+    assert "conversation_id" in events[0] and events[0]["title"] == "Salut"
+    assert events[1] == {"delta": "Bonjour "}
+    assert events[2] == {"delta": "athlète !"}
+    assert events[3]["done"] is True
+    conv_id = events[0]["conversation_id"]
+
+    # Vérifie que la conversation et les 2 messages sont persistés et cherchables
+    listed = client.get("/api/conversations", headers=headers).json()
+    assert len(listed) == 1
+    assert listed[0]["id"] == conv_id
+    assert listed[0]["message_count"] == 2
+
+    searched = client.get("/api/conversations?q=athlète", headers=headers).json()
+    assert len(searched) == 1
+    assert client.get("/api/conversations?q=inexistant", headers=headers).json() == []
+
+    # Rename & Pin & Delete
+    renamed = client.patch(
+        f"/api/conversations/{conv_id}",
+        json={"title": "Session échauffement", "is_pinned": True},
+        headers=headers,
+    )
+    assert renamed.status_code == 200
+    assert renamed.json()["title"] == "Session échauffement"
+    assert renamed.json()["is_pinned"] is True
+
+    # Anti-IDOR : un second utilisateur ne peut ni lire, ni modifier, ni supprimer
+    other = _register(client, "Other", "other@example.com").json()
+    other_headers = {"Authorization": f"Bearer {other['access_token']}"}
+    assert client.get("/api/conversations", headers=other_headers).json() == []
+    assert client.get(f"/api/conversations/{conv_id}", headers=other_headers).status_code == 403
+    assert client.patch(f"/api/conversations/{conv_id}", json={"title": "Hack"}, headers=other_headers).status_code == 403
+    assert client.delete(f"/api/conversations/{conv_id}", headers=other_headers).status_code == 403
+    assert client.post("/api/chat/stream", json={"message": "Hi", "conversation_id": conv_id}, headers=other_headers).status_code == 403
+
+    deleted = client.delete(f"/api/conversations/{conv_id}", headers=headers)
+    assert deleted.status_code == 204
+    assert client.get("/api/conversations", headers=headers).json() == []
 
 
 def test_sprint2_full_program_lifecycle_and_anti_idor(isolated_env, monkeypatch: pytest.MonkeyPatch):

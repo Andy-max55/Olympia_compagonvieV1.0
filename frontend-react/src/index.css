@@ -25,51 +25,61 @@
   animation: aurora 10s ease-in-out infinite alternate;
 }
 
-.ring-loader {
-  display: flex;
-  gap: 4px;
-}
-
-.ring {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  border: 2px solid transparent;
-  animation: spin 1.5s linear infinite;
-}
-
-.ring:nth-child(1) {
-  border-top-color: #3b82f6;
-}
-
-.ring:nth-child(2) {
-  border-top-color: #eab308;
-  animation-delay: 0.2s;
-}
-
-.ring:nth-child(3) {
-  border-top-color: #111827;
-  border-top-color: #ffffff;
-  animation-delay: 0.4s;
-}
-
-.ring:nth-child(4) {
-  border-top-color: #22c55e;
-  animation-delay: 0.6s;
-}
-
-.ring:nth-child(5) {
-  border-top-color: #ef4444;
-  animation-delay: 0.8s;
-}
-
-@keyframes spin {
-  0% {
-    transform: rotate(0deg);
-  }
+@keyframes olympia-ring-wave {
+  0%,
   100% {
-    transform: rotate(360deg);
+    opacity: 0.25;
+    stroke-dashoffset: 88;
+    filter: drop-shadow(0 0 0 rgba(220, 38, 38, 0));
   }
+  40% {
+    opacity: 1;
+    stroke-dashoffset: 0;
+    filter: drop-shadow(0 0 6px rgba(239, 68, 68, 0.75));
+  }
+  70% {
+    opacity: 0.75;
+    stroke-dashoffset: -16;
+    filter: drop-shadow(0 0 3px rgba(239, 68, 68, 0.35));
+  }
+}
+
+.olympia-thinking-ring {
+  stroke-dasharray: 88;
+  stroke-dashoffset: 88;
+  animation: olympia-ring-wave 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.olympia-thinking-ring:nth-child(1) {
+  animation-delay: 0s;
+}
+.olympia-thinking-ring:nth-child(2) {
+  animation-delay: 0.14s;
+}
+.olympia-thinking-ring:nth-child(3) {
+  animation-delay: 0.28s;
+}
+.olympia-thinking-ring:nth-child(4) {
+  animation-delay: 0.42s;
+}
+.olympia-thinking-ring:nth-child(5) {
+  animation-delay: 0.56s;
+}
+
+@keyframes olympia-breathe {
+  0%,
+  100% {
+    transform: scale(0.98);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.03);
+    opacity: 1;
+  }
+}
+
+.olympia-thinking-logo {
+  animation: olympia-breathe 2.2s ease-in-out infinite;
 }
 
 @keyframes fade-in-up {
@@ -92,6 +102,31 @@ body,
 #root {
   max-width: 100%;
   overflow-x: hidden;
+  color-scheme: dark;
+}
+
+/* Barre de défilement sombre discrète (Apple Glass) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.16);
+  border-radius: 9999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(255, 255, 255, 0.28);
 }
 
 .olympia-markdown,

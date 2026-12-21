@@ -291,6 +291,7 @@ class LifeCoachAgent:
         user_profile: dict[str, Any],
         user_message: str,
         memory_facts: list[str] | None = None,
+        history_override: list[BaseMessage] | None = None,
     ) -> AsyncIterator[str]:
         """Streame la réponse en temps réel via google-genai avec bascule immédiate."""
         if not settings.GOOGLE_API_KEY:
@@ -301,7 +302,10 @@ class LifeCoachAgent:
             raise HTTPException(status_code=500, detail=_UNEXPECTED_DETAIL)
 
         history = _ensure_session_bucket(user_id)
-        prior_turns = [message for message in history if not isinstance(message, SystemMessage)]
+        source_history = history_override if history_override is not None else history
+        prior_turns = [message for message in source_history if not isinstance(message, SystemMessage)]
+        if len(prior_turns) > MAX_HISTORY_MESSAGES:
+            prior_turns = prior_turns[-MAX_HISTORY_MESSAGES:]
         untrusted_context = build_untrusted_context_message(user_profile, memory_facts)
         contents = _build_genai_contents(untrusted_context, prior_turns, user_message)
         client = get_genai_client(settings.GOOGLE_API_KEY)

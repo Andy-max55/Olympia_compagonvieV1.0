@@ -15,6 +15,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import CreateProgramView from "./CreateProgramView.jsx";
+import TestStopwatch from "../components/TestStopwatch.jsx";
 
 const DISPLAY_FONT = { fontFamily: '"Cormorant Garamond", Georgia, serif' };
 const UI_FONT = { fontFamily: "Inter, system-ui, sans-serif" };
@@ -286,7 +287,16 @@ function ProgramsView({ apiBaseUrl, token, onUnauthorized, onBackToChat, onAskCo
                     <strong className="text-gray-200">Pourquoi :</strong> {test.pourquoi_physiologique}
                   </p>
 
-                  <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <TestStopwatch
+                    onUseTime={(formatted) =>
+                      setTestInputs((current) => ({
+                        ...current,
+                        [test.id]: { ...current[test.id], resultat: formatted },
+                      }))
+                    }
+                  />
+
+                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <input
                       type="text"
                       required
