@@ -10,7 +10,6 @@ import {
   Heart,
   LogOut,
   MessageSquare,
-  Mic,
   Paperclip,
   Plus,
   Settings,
@@ -19,8 +18,27 @@ import {
   X,
 } from "lucide-react";
 
-const USER_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const CHAT_URL = "https://olympia-backend-4lw9.onrender.com/api/chat";
+import AudioRecorder from "./components/AudioRecorder.jsx";
+import AuthView from "./components/AuthView.jsx";
+import ProgramsView from "./views/ProgramsView.jsx";
+
+const TOKEN_STORAGE_KEY = "olympia_token";
+const API_BASE_URL = (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
+const CHAT_STREAM_URL = `${API_BASE_URL}/api/chat/stream`;
+
+function getInitials(name) {
+  const parts = String(name || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) {
+    return "OL";
+  }
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
 
 const DISPLAY_FONT = { fontFamily: '"Cormorant Garamond", Georgia, serif' };
 const UI_FONT = { fontFamily: 'Inter, system-ui, sans-serif' };
@@ -125,6 +143,20 @@ function composeOutgoingMessage(generalText, questions, answers) {
   return general;
 }
 
+function isSafeHref(href) {
+  if (typeof href !== "string" || !href.trim()) {
+    return false;
+  }
+  try {
+    const parsed = new URL(href);
+    return parsed.protocol === "https:" || parsed.protocol === "mailto:";
+  } catch {
+    return false;
+  }
+}
+
+const DISALLOWED_MARKDOWN_ELEMENTS = ["img", "iframe", "script", "object", "embed", "style", "form", "input"];
+
 const MARKDOWN_COMPONENTS = {
   p: ({ children }) => <p className="mb-3 leading-relaxed last:mb-0">{children}</p>,
   strong: ({ children }) => <strong className="font-semibold text-white">{children}</strong>,
@@ -135,11 +167,20 @@ const MARKDOWN_COMPONENTS = {
   h1: ({ children }) => <h3 className="mb-2 mt-3 text-base font-semibold text-white">{children}</h3>,
   h2: ({ children }) => <h3 className="mb-2 mt-3 text-base font-semibold text-white">{children}</h3>,
   h3: ({ children }) => <h3 className="mb-2 mt-3 text-sm font-semibold text-white">{children}</h3>,
-  a: ({ href, children }) => (
-    <a href={href} className="text-white underline decoration-white/30 underline-offset-2" target="_blank" rel="noreferrer">
-      {children}
-    </a>
-  ),
+  a: ({ href, children }) =>
+    isSafeHref(href) ? (
+      <a
+        href={href}
+        className="text-white underline decoration-white/30 underline-offset-2"
+        target="_blank"
+        rel="noopener noreferrer"
+        referrerPolicy="no-referrer"
+      >
+        {children}
+      </a>
+    ) : (
+      <span className="text-gray-300">{children}</span>
+    ),
   code: ({ children }) => (
     <code className="rounded-md bg-white/10 px-1.5 py-0.5 font-medium text-gray-100">{children}</code>
   ),
@@ -148,7 +189,12 @@ const MARKDOWN_COMPONENTS = {
 function OlympiaMarkdown({ text }) {
   return (
     <div className="olympia-markdown select-text text-sm font-normal leading-relaxed text-gray-200">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={MARKDOWN_COMPONENTS}
+        disallowedElements={DISALLOWED_MARKDOWN_ELEMENTS}
+        unwrapDisallowed
+      >
         {text}
       </ReactMarkdown>
     </div>
@@ -189,11 +235,15 @@ function SettingToggle({ label, checked, onChange }) {
 }
 
 function App() {
+  const [auth, setAuth] = useState(() => {
+    const savedToken = window.sessionStorage.getItem(TOKEN_STORAGE_KEY);
+    return { token: savedToken || "", user: null, checking: Boolean(savedToken) };
+  });
+  const [activeView, setActiveView] = useState("chat");
   const [messages, setMessages] = useState([]);
   const [inputValue, setInputValue] = useState("");
   const [smartAnswers, setSmartAnswers] = useState({});
   const [isLoading, setIsLoading] = useState(false);
-  const [isRecording, setIsRecording] = useState(false);
   const [selectedFile, setSelectedFile] = useState(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
@@ -211,6 +261,36 @@ function App() {
   const pendingQuestions =
     lastMessage?.role === "olympia" && !lastMessage.isError ? extractQuestions(lastMessage.text) : [];
   const questionSignature = pendingQuestions.join("\n");
+
+  useEffect(() => {
+    if (!auth.token || auth.user) {
+      return undefined;
+    }
+    let cancelled = false;
+    async function restoreSession() {
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/auth/me`, {
+          headers: { Authorization: `Bearer ${auth.token}` },
+        });
+        if (!response.ok) {
+          throw new Error("unauthorized");
+        }
+        const user = await response.json();
+        if (!cancelled) {
+          setAuth({ token: auth.token, user, checking: false });
+        }
+      } catch {
+        window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+        if (!cancelled) {
+          setAuth({ token: "", user: null, checking: false });
+        }
+      }
+    }
+    restoreSession();
+    return () => {
+      cancelled = true;
+    };
+  }, [auth.token, auth.user]);
 
   useEffect(() => {
     setSmartAnswers({});
@@ -255,16 +335,12 @@ function App() {
 
   function handleNewChat() {
     requestId.current += 1;
+    setActiveView("chat");
     setMessages([]);
     setInputValue("");
     setSmartAnswers({});
     clearSelectedFile();
     setIsLoading(false);
-    setIsRecording(false);
-  }
-
-  function toggleRecording() {
-    setIsRecording((current) => !current);
   }
 
   function handleFileSelect(event) {
@@ -289,9 +365,27 @@ function App() {
     setSettingsPrefs((current) => ({ ...current, [key]: !current[key] }));
   }
 
+  function handleAuthenticated({ token, user }) {
+    window.sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
+    setAuth({ token, user, checking: false });
+  }
+
+  function handleLogout() {
+    window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    requestId.current += 1;
+    setActiveView("chat");
+    setMessages([]);
+    setInputValue("");
+    setSmartAnswers({});
+    clearSelectedFile();
+    setIsLoading(false);
+    setIsProfileMenuOpen(false);
+    setAuth({ token: "", user: null, checking: false });
+  }
+
   async function handleSend(text) {
     const message = text.trim();
-    if (!message || isLoading) {
+    if (!message || isLoading || !auth.token) {
       return;
     }
 
@@ -300,31 +394,110 @@ function App() {
     setMessages((current) => [...current, { role: "user", text: message, sentAt: new Date().toISOString() }]);
     setInputValue("");
     clearSelectedFile();
-    setIsRecording(false);
     setIsLoading(true);
 
     try {
-      const response = await fetch(CHAT_URL, {
+      const response = await fetch(CHAT_STREAM_URL, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ user_id: USER_ID, message }),
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${auth.token}`,
+        },
+        body: JSON.stringify({ message }),
       });
+      if (response.status === 401) {
+        if (currentRequest === requestId.current) {
+          handleLogout();
+        }
+        return;
+      }
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
         const detail = errorData?.detail;
         throw new Error(typeof detail === "string" && detail.trim() ? detail : "Erreur réseau");
       }
-      const data = await response.json();
+      if (!response.body) {
+        throw new Error("Flux de réponse indisponible.");
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder("utf-8");
+      let buffer = "";
+      let messageId = null;
+      let accumulated = "";
+      let streamError = "";
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) {
+          break;
+        }
+        if (currentRequest !== requestId.current) {
+          reader.cancel().catch(() => {});
+          return;
+        }
+        buffer += decoder.decode(value, { stream: true });
+        const events = buffer.split("\n\n");
+        buffer = events.pop() ?? "";
+
+        for (const rawEvent of events) {
+          const dataLine = rawEvent
+            .split("\n")
+            .find((line) => line.startsWith("data:"));
+          if (!dataLine) {
+            continue;
+          }
+          const jsonText = dataLine.slice(5).trim();
+          if (!jsonText) {
+            continue;
+          }
+          let payload;
+          try {
+            payload = JSON.parse(jsonText);
+          } catch {
+            continue;
+          }
+          if (typeof payload?.error === "string" && payload.error.trim()) {
+            streamError = payload.error.trim();
+            break;
+          }
+          if (typeof payload?.delta === "string" && payload.delta) {
+            accumulated += payload.delta;
+            if (messageId === null) {
+              messageId = `olympia-${currentRequest}`;
+              setIsLoading(false);
+              setMessages((current) => [
+                ...current,
+                {
+                  id: messageId,
+                  role: "olympia",
+                  text: accumulated,
+                  sentAt: new Date().toISOString(),
+                },
+              ]);
+            } else {
+              const snapshot = accumulated;
+              const targetId = messageId;
+              setMessages((current) =>
+                current.map((item) => (item.id === targetId ? { ...item, text: snapshot } : item)),
+              );
+            }
+          }
+        }
+        if (streamError) {
+          break;
+        }
+      }
+
       if (currentRequest !== requestId.current) {
         return;
       }
-      if (typeof data?.advice !== "string" || !data.advice.trim()) {
-        throw new Error("Erreur réseau");
+      if (streamError) {
+        throw new Error(streamError);
       }
-      setMessages((current) => [
-        ...current,
-        { role: "olympia", text: data.advice.trim(), sentAt: new Date().toISOString() },
-      ]);
+      if (!accumulated.trim()) {
+        throw new Error("Aucune réponse reçue.");
+      }
     } catch (error) {
       if (currentRequest !== requestId.current) {
         return;
@@ -361,6 +534,18 @@ function App() {
     composeAndSend(inputValue);
   }
 
+  if (auth.checking) {
+    return (
+      <div className="flex h-dvh w-full items-center justify-center bg-[#0a0a0a] text-sm text-gray-400" style={UI_FONT}>
+        Vérification de la session...
+      </div>
+    );
+  }
+
+  if (!auth.token || !auth.user) {
+    return <AuthView apiBaseUrl={API_BASE_URL} onAuthenticated={handleAuthenticated} />;
+  }
+
   return (
     <div
       className="relative flex h-dvh w-full max-w-full select-none overflow-hidden bg-[#0a0a0a] text-white"
@@ -384,10 +569,24 @@ function App() {
           <button
             type="button"
             onClick={handleNewChat}
-            className="rounded-lg p-2 text-gray-400 transition-all hover:bg-white/5 hover:text-white"
+            className={`rounded-lg p-2 transition-all hover:bg-white/5 hover:text-white ${
+              activeView === "chat" ? "text-white" : "text-gray-400"
+            }`}
             aria-label="Nouveau chat"
+            title="Chat coach"
           >
             <Plus size={22} strokeWidth={1.75} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveView("program")}
+            className={`rounded-lg p-2 transition-all hover:bg-white/5 hover:text-white ${
+              activeView === "program" ? "bg-white/10 text-red-500" : "text-gray-400"
+            }`}
+            aria-label="Nouveau programme"
+            title="Nouveau programme"
+          >
+            <Dumbbell size={22} strokeWidth={1.75} />
           </button>
           <button
             type="button"
@@ -417,7 +616,7 @@ function App() {
               aria-label="Profil"
               aria-expanded={isProfileMenuOpen}
             >
-              AT
+              {getInitials(auth.user?.nom)}
             </button>
             {isProfileMenuOpen ? (
               <div className="absolute bottom-16 left-4 z-50 w-48 rounded-xl border border-white/10 bg-[#111] p-2 shadow-2xl backdrop-blur-xl">
@@ -427,7 +626,13 @@ function App() {
                     <button
                       key={action.id}
                       type="button"
-                      onClick={() => setIsProfileMenuOpen(false)}
+                      onClick={() => {
+                        if (action.id === "logout") {
+                          handleLogout();
+                        } else {
+                          setIsProfileMenuOpen(false);
+                        }
+                      }}
                       className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-300 transition-colors hover:bg-white/5 hover:text-white"
                     >
                       <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -481,6 +686,18 @@ function App() {
       </aside>
 
       <main className="relative z-10 flex h-[100dvh] min-w-0 flex-1 flex-col overflow-hidden">
+        {activeView === "program" ? (
+          <ProgramsView
+            apiBaseUrl={API_BASE_URL}
+            token={auth.token}
+            onUnauthorized={handleLogout}
+            onBackToChat={() => setActiveView("chat")}
+            onAskCoach={(promptText) => {
+              setActiveView("chat");
+              handleSend(promptText);
+            }}
+          />
+        ) : (
         <div className="mx-auto flex h-full w-full min-w-0 max-w-4xl flex-col px-4 md:px-8">
         <header className="flex w-full shrink-0 items-start justify-between pt-4 md:pt-6">
           <div>
@@ -638,15 +855,15 @@ function App() {
               placeholder="Demandez à Olympia..."
               className="min-h-12 min-w-0 flex-1 select-text bg-transparent text-base text-white placeholder-gray-500 focus:outline-none md:min-h-10 md:text-sm"
             />
-            <button
-              type="button"
-              onClick={toggleRecording}
-              aria-pressed={isRecording}
-              aria-label={isRecording ? "Arrêter le micro" : "Micro"}
-              className={`shrink-0 transition-colors ${isRecording ? "animate-pulse text-red-500" : "text-gray-400 hover:text-white"}`}
-            >
-              <Mic size={18} strokeWidth={1.75} />
-            </button>
+            <AudioRecorder
+              compact
+              apiBaseUrl={API_BASE_URL}
+              token={auth.token}
+              onUnauthorized={handleLogout}
+              onTranscriptionResult={(transcribed) =>
+                setInputValue((current) => (current.trim() ? `${current.trim()} ${transcribed}` : transcribed))
+              }
+            />
             <button
               type="submit"
               disabled={isLoading}
@@ -659,6 +876,7 @@ function App() {
           <p className="mt-3 text-center text-[10px] text-gray-500">Olympia peut se tromper...</p>
         </form>
         </div>
+        )}
       </main>
 
       {isSettingsOpen ? (

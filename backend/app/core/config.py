@@ -7,22 +7,26 @@ n'est figé dans le code source.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Annotated
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
+_BACKEND_ROOT: Path = Path(__file__).resolve().parents[2]
+_REPO_ROOT: Path = Path(__file__).resolve().parents[3]
+
 
 class Settings(BaseSettings):
     """Paramètres d'exécution chargés depuis l'environnement.
 
-    Les paramètres de sécurité (origines, mode debug, nom) sont
+    Les paramètres de sécurité (origines, mode debug, nom, clé JWT) sont
     obligatoires. ``GOOGLE_API_KEY`` est optionnelle : aucune clé
     n'est jamais figée dans le code.
     """
 
     model_config = SettingsConfigDict(
-        env_file="../.env",
+        env_file=(str(_REPO_ROOT / ".env"), str(_BACKEND_ROOT / ".env")),
         env_file_encoding="utf-8",
         extra="ignore",
         case_sensitive=True,
@@ -49,6 +53,17 @@ class Settings(BaseSettings):
         default=None,
         description="Clé API Google Gemini, fournie uniquement par l'environnement.",
     )
+    JWT_SECRET_KEY: str = Field(
+        ...,
+        min_length=32,
+        description="Clé secrète HMAC-SHA256 (>= 32 caractères) pour signer les JWT.",
+    )
+    JWT_EXPIRE_MINUTES: int = Field(
+        default=1440,
+        ge=5,
+        le=10080,
+        description="Durée de validité d'un jeton JWT en minutes (5 min à 7 jours).",
+    )
 
     @field_validator("GOOGLE_API_KEY", mode="before")
     @classmethod
@@ -59,6 +74,17 @@ class Settings(BaseSettings):
         if isinstance(value, str) and not value.strip():
             return None
         return value
+
+    @field_validator("JWT_SECRET_KEY", mode="before")
+    @classmethod
+    def _validate_jwt_secret_key(cls, value: object) -> object:
+        """Refuse une clé JWT absente, vide ou trop courte après suppression d'espaces."""
+        if not isinstance(value, str):
+            return value
+        cleaned = value.strip()
+        if len(cleaned) < 32:
+            raise ValueError("JWT_SECRET_KEY doit contenir au moins 32 caractères.")
+        return cleaned
 
     @field_validator("APP_NAME", mode="before")
     @classmethod

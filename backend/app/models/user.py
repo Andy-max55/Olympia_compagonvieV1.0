@@ -21,4 +21,5 @@ class User(Base):
     id = Column(String, primary_key=True, default=lambda: str(uuid4()))
     nom = Column(String, nullable=False)
     email = Column(String, unique=True, index=True, nullable=False)
+    password_hash = Column(String, nullable=False, default="")
     preferences = Column(JSON, nullable=False)

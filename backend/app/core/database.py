@@ -1,8 +1,8 @@
 """Couche d'accès à la base de données SQLite locale.
 
-Fournit le moteur SQLAlchemy, la fabrique de sessions et la classe de
-base déclarative. Aucune donnée métier n'est créée ici : ce module
-ne gère que le cycle de vie de la connexion.
+Fournit le moteur SQLAlchemy, la fabrique de sessions, la classe de
+base déclarative et une migration légère idempotente pour les colonnes
+ajoutées sur une base existante.
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Generator
 from pathlib import Path
 
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.orm import DeclarativeMeta, Session, declarative_base, sessionmaker
 
 _BACKEND_ROOT: Path = Path(__file__).resolve().parents[2]
@@ -33,6 +33,21 @@ SessionLocal: sessionmaker[Session] = sessionmaker(
 )
 
 Base: DeclarativeMeta = declarative_base()
+
+
+def ensure_schema(target_engine: Engine = engine) -> None:
+    """Applique les migrations additives simples sur SQLite si nécessaire."""
+    with target_engine.begin() as conn:
+        columns = {
+            row[1]
+            for row in conn.execute(text("PRAGMA table_info(users)")).fetchall()
+        }
+        if columns and "password_hash" not in columns:
+            conn.execute(
+                text(
+                    "ALTER TABLE users ADD COLUMN password_hash VARCHAR NOT NULL DEFAULT ''"
+                )
+            )
 
 
 def get_db() -> Generator[Session, None, None]:

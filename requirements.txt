@@ -9,4 +9,6 @@ sqlalchemy
 langchain
 langchain-google-genai
 google-api-core
-google-generativeai
+google-genai
+PyJWT
+pytest

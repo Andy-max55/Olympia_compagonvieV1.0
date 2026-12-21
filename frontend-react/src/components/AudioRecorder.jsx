@@ -1,10 +1,19 @@
 import { useEffect, useRef, useState } from "react";
+import { Loader2, Mic, Square } from "lucide-react";
+
+const MAX_AUDIO_BYTES = 5 * 1024 * 1024;
 
 function stopStream(stream) {
   stream?.getTracks().forEach((track) => track.stop());
 }
 
-function AudioRecorder({ onTranscriptionResult }) {
+function AudioRecorder({
+  apiBaseUrl = "",
+  token = "",
+  onTranscriptionResult,
+  onUnauthorized,
+  compact = false,
+}) {
   const [isRecording, setIsRecording] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState("");
@@ -25,15 +34,27 @@ function AudioRecorder({ onTranscriptionResult }) {
   }, []);
 
   async function sendAudio(blob) {
+    if (blob.size > MAX_AUDIO_BYTES) {
+      setError("Enregistrement trop volumineux (max 5 Mo).");
+      return;
+    }
+
     setIsProcessing(true);
     setError("");
     try {
       const body = new FormData();
       body.append("audio", blob, "objectif.webm");
-      const response = await fetch("/api/transcribe", {
+      const base = String(apiBaseUrl || "").replace(/\/$/, "");
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const response = await fetch(`${base}/api/transcribe`, {
         method: "POST",
+        headers,
         body,
       });
+      if (response.status === 401) {
+        onUnauthorized?.();
+        return;
+      }
       const data = await response.json().catch(() => null);
       if (!response.ok) {
         const detail = typeof data?.detail === "string" ? data.detail : "La transcription a échoué.";
@@ -41,7 +62,7 @@ function AudioRecorder({ onTranscriptionResult }) {
       }
       const text = data?.text || data?.transcription || data?.transcript || "";
       if (typeof text === "string" && text.trim()) {
-        onTranscriptionResult(text.trim());
+        onTranscriptionResult?.(text.trim());
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "La transcription a échoué.");
@@ -94,6 +115,35 @@ function AudioRecorder({ onTranscriptionResult }) {
     setIsRecording(false);
   }
 
+  if (compact) {
+    const title = error || (isProcessing ? "Transcription…" : isRecording ? "Arrêter le micro" : "Micro");
+    return (
+      <button
+        type="button"
+        onClick={isRecording ? stopRecording : startRecording}
+        disabled={isProcessing}
+        aria-pressed={isRecording}
+        aria-label={title}
+        title={title}
+        className={`shrink-0 p-1 transition-colors disabled:opacity-50 ${
+          error
+            ? "text-amber-400 hover:text-amber-300"
+            : isRecording
+              ? "animate-pulse text-red-500"
+              : "text-gray-400 hover:text-white"
+        }`}
+      >
+        {isProcessing ? (
+          <Loader2 size={18} strokeWidth={1.75} className="animate-spin" aria-hidden="true" />
+        ) : isRecording ? (
+          <Square size={16} strokeWidth={2} aria-hidden="true" />
+        ) : (
+          <Mic size={18} strokeWidth={1.75} aria-hidden="true" />
+        )}
+      </button>
+    );
+  }
+
   const label = isProcessing ? "Transcription…" : isRecording ? "Arrêter" : "Dicter l'objectif";
 
   return (
@@ -111,7 +161,11 @@ function AudioRecorder({ onTranscriptionResult }) {
       >
         {label}
       </button>
-      {error ? <p className="text-sm text-red-400">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="text-sm text-red-400">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }
