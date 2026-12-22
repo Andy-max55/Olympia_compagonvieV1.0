@@ -1,4 +1,4 @@
-"""Routes REST de gestion des utilisateurs."""
+"""Routes REST protégées de consultation du profil utilisateur."""
 
 from __future__ import annotations
 
@@ -6,66 +6,46 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
 
-from app.core.database import get_db
+from app.core.security import get_current_user
 from app.models.user import User
-from app.schemas.user import UserCreate
+from app.schemas.auth import UserPublic
 
 router = APIRouter()
 
-DbSession = Annotated[Session, Depends(get_db)]
+CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
-def _to_schema(user: User) -> UserCreate:
-    """Convertit un enregistrement ORM en schéma de réponse validé."""
-    return UserCreate(
+def _to_public(user: User) -> UserPublic:
+    """Convertit un enregistrement ORM en représentation publique (sans hash)."""
+    return UserPublic(
         id=UUID(str(user.id)),
         nom=str(user.nom),
         email=str(user.email),
-        preferences=dict(user.preferences) if user.preferences is not None else {},
+        preferences=dict(user.preferences) if isinstance(user.preferences, dict) else {},
     )
 
 
-@router.post(
-    "/",
-    response_model=UserCreate,
-    status_code=status.HTTP_201_CREATED,
-    summary="Créer un utilisateur",
+@router.get(
+    "/me",
+    response_model=UserPublic,
+    summary="Récupérer le profil de l'utilisateur authentifié",
 )
-def create_user(payload: UserCreate, db: DbSession) -> UserCreate:
-    """Persiste un nouvel utilisateur après validation du payload."""
-    user = User(
-        id=str(payload.id),
-        nom=payload.nom,
-        email=str(payload.email),
-        preferences=payload.preferences,
-    )
-    db.add(user)
-    try:
-        db.commit()
-    except IntegrityError:
-        db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Un utilisateur avec cet identifiant ou cet e-mail existe déjà.",
-        ) from None
-    db.refresh(user)
-    return _to_schema(user)
+def read_current_user(current_user: CurrentUser) -> UserPublic:
+    """Retourne exclusivement le profil lié au JWT vérifié."""
+    return _to_public(current_user)
 
 
 @router.get(
     "/{user_id}",
-    response_model=UserCreate,
-    summary="Récupérer un utilisateur par identifiant",
+    response_model=UserPublic,
+    summary="Récupérer un utilisateur par identifiant (propriétaire uniquement)",
 )
-def read_user(user_id: str, db: DbSession) -> UserCreate:
-    """Retourne l'utilisateur demandé, ou une erreur 404 s'il est absent."""
-    user = db.get(User, user_id)
-    if user is None:
+def read_user(user_id: str, current_user: CurrentUser) -> UserPublic:
+    """Interdit toute lecture de profil tiers (protection anti-IDOR)."""
+    if str(current_user.id) != user_id:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Utilisateur introuvable.",
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Accès refusé.",
         )
-    return _to_schema(user)
+    return _to_public(current_user)
