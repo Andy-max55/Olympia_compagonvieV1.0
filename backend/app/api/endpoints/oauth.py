@@ -12,18 +12,20 @@ from uuid import uuid4
 
 import httpx
 import jwt
-from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
 from jwt import PyJWKClient
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.core.auth_service import issue_session
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.rate_limit import auth_rate_limiter
-from app.core.security import create_signed_state, generate_opaque_token, verify_signed_state
-from app.models.auth import AuthIdentity
+from app.core.security import create_signed_state, generate_opaque_token, sha256_hex, verify_signed_state
+from app.models.auth import AuthIdentity, VerificationToken
 from app.models.user import User
+from app.schemas.auth import TokenResponse
 
 router = APIRouter()
 
@@ -46,6 +48,85 @@ def _client_ip(request: Request) -> str:
 def _pkce_challenge(verifier: str) -> str:
     digest = hashlib.sha256(verifier.encode("ascii")).digest()
     return base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
+
+
+class OAuthExchangeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    code: str = Field(..., min_length=16, max_length=4096)
+
+
+def _create_oauth_exchange_code(db: Session, user: User) -> str:
+    """Crée un code d'échange OAuth signé à usage unique (60s) pour le transfert cross-site."""
+    jti = generate_opaque_token()
+    now = datetime.now(timezone.utc)
+    db.add(
+        VerificationToken(
+            user_id=str(user.id),
+            email=str(user.email),
+            purpose="oauth_exchange",
+            code_hash=sha256_hex(jti),
+            attempts=0,
+            expires_at=now + timedelta(seconds=60),
+            consumed_at=None,
+        )
+    )
+    db.commit()
+    return create_signed_state(
+        {"purpose": "oauth_exchange", "uid": str(user.id), "jti": jti},
+        expires_seconds=60,
+    )
+
+
+@router.post(
+    "/exchange",
+    response_model=TokenResponse,
+    summary="Échanger un code OAuth à usage unique (60s) contre une session active",
+)
+def oauth_exchange(
+    request: Request,
+    response: Response,
+    payload: OAuthExchangeRequest,
+    db: DbSession,
+) -> TokenResponse:
+    auth_rate_limiter.check(_client_ip(request))
+    data = verify_signed_state(payload.code, expected_purpose="oauth_exchange")
+    user_id = str(data.get("uid") or "")
+    jti = str(data.get("jti") or "")
+    if not user_id or not jti:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Code OAuth invalide.")
+
+    now = datetime.now(timezone.utc)
+    token_row = (
+        db.query(VerificationToken)
+        .filter(
+            VerificationToken.purpose == "oauth_exchange",
+            VerificationToken.user_id == user_id,
+            VerificationToken.code_hash == sha256_hex(jti),
+            VerificationToken.consumed_at.is_(None),
+        )
+        .first()
+    )
+    if token_row is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Code OAuth expiré ou déjà utilisé.",
+        )
+
+    token_row.consumed_at = now
+    db.commit()
+
+    user = db.get(User, user_id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Utilisateur introuvable.")
+
+    return issue_session(
+        user=user,
+        db=db,
+        request=request,
+        response=response,
+        remember_me=True,
+    )
 
 
 def _upsert_oauth_user(
@@ -124,7 +205,7 @@ def google_oauth_start(request: Request) -> dict[str, str]:
     if not settings.GOOGLE_OAUTH_CLIENT_ID or not settings.GOOGLE_OAUTH_CLIENT_SECRET:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="La connexion Google n'est pas encore configurée (GOOGLE_OAUTH_CLIENT_ID manquant dans .env).",
+            detail="La connexion Google est temporairement indisponible.",
         )
 
     redirect_uri = (
@@ -216,7 +297,11 @@ async def google_oauth_callback(
         display_name=name,
         email_verified=email_verified,
     )
-    redirect = RedirectResponse(url=f"{settings.FRONTEND_URL}/?auth=oauth_success", status_code=302)
+    exchange_code = _create_oauth_exchange_code(db, user)
+    redirect = RedirectResponse(
+        url=f"{settings.FRONTEND_URL}/?{urlencode({'oauth_code': exchange_code})}",
+        status_code=302,
+    )
     issue_session(user=user, db=db, request=request, response=redirect, remember_me=True)
     return redirect
 
@@ -257,7 +342,7 @@ def apple_oauth_start(request: Request) -> dict[str, str]:
     ):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Sign in with Apple n'est pas encore configuré (clés Apple Developer manquantes dans .env).",
+            detail="La connexion Apple est temporairement indisponible.",
         )
 
     redirect_uri = (
@@ -364,6 +449,10 @@ async def apple_oauth_callback(
         display_name=display_name,
         email_verified=email_verified,
     )
-    redirect = RedirectResponse(url=f"{settings.FRONTEND_URL}/?auth=oauth_success", status_code=302)
+    exchange_code = _create_oauth_exchange_code(db, user)
+    redirect = RedirectResponse(
+        url=f"{settings.FRONTEND_URL}/?{urlencode({'oauth_code': exchange_code})}",
+        status_code=302,
+    )
     issue_session(user=user, db=db, request=request, response=redirect, remember_me=True)
     return redirect

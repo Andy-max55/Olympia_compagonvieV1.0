@@ -41,7 +41,7 @@ const TABS = [
     label: "Apparence",
     group: "Paramètres",
     icon: Palette,
-    keywords: "apparence theme verre glass halos lumiere densite horodatage heure",
+    keywords: "apparence theme sombre clair systeme dark light verre glass halos lumiere densite horodatage heure",
   },
   {
     id: "coach",
@@ -883,6 +883,27 @@ function SettingsModal({
                 <div className="divide-y divide-white/[0.06] rounded-2xl border border-white/[0.08] bg-white/[0.025]">
                   <div className="flex items-center justify-between gap-4 px-4 py-3.5">
                     <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium text-white">Thème de l'interface</p>
+                      <p className="text-xs text-gray-400">
+                        Bascule instantanément entre le mode Sombre, Clair ou celui de ton appareil.
+                      </p>
+                    </div>
+                    <SegmentedControl
+                      value={uiSettings.theme || "dark"}
+                      onChange={(val) => {
+                        onUiSettingsChange({ theme: val });
+                        showSaved("Thème mis à jour");
+                      }}
+                      options={[
+                        { value: "dark", label: "Sombre" },
+                        { value: "light", label: "Clair" },
+                        { value: "system", label: "Système" },
+                      ]}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-4 px-4 py-3.5">
+                    <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium text-white">Halos lumineux ambiants</p>
                       <p className="text-xs text-gray-400">
                         Lueurs rouge et cyan diffuses en arrière-plan de l'interface.
@@ -942,8 +963,8 @@ function SettingsModal({
             {activeTab === "coach" ? (
               <div className="flex flex-col gap-6">
                 <div className="divide-y divide-white/[0.06] rounded-2xl border border-white/[0.08] bg-white/[0.025]">
-                  <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
-                    <div>
+                  <div className="flex items-center justify-between gap-4 px-4 py-3.5">
+                    <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium text-white">Tempérament du coach</p>
                       <p className="text-xs text-gray-400">
                         Adapte l'attitude d'Olympia dans ses retours quotidiens.
@@ -963,8 +984,8 @@ function SettingsModal({
                     />
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
-                    <div>
+                  <div className="flex items-center justify-between gap-4 px-4 py-3.5">
+                    <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium text-white">Longueur des réponses</p>
                       <p className="text-xs text-gray-400">
                         Privilégie des consignes courtes sur le terrain ou des analyses détaillées.

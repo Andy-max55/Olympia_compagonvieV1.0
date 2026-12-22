@@ -59,3 +59,13 @@ app.include_router(chat_router, prefix="/api/chat", tags=["Chat"])
 app.include_router(conversations_router, prefix="/api/conversations", tags=["Conversations"])
 app.include_router(programs_router, prefix="/api/programs", tags=["Programs"])
 app.include_router(audio_router, prefix="/api", tags=["Audio"])
+
+
+@app.get("/health", tags=["Health"], summary="Sonde de disponibilité pour Render")
+def health_check() -> dict[str, str]:
+    """Retourne un statut minimal sans interroger de secret ni de donnée utilisateur."""
+    return {
+        "status": "ok",
+        "service": settings.APP_NAME,
+        "environment": settings.ENVIRONMENT,
+    }

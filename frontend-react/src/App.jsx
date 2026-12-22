@@ -23,6 +23,7 @@ import ProgramsView from "./views/ProgramsView.jsx";
 const TOKEN_STORAGE_KEY = "olympia_token";
 const UI_SETTINGS_STORAGE_KEY = "olympia_ui_settings";
 const DEFAULT_UI_SETTINGS = {
+  theme: "dark",
   experienceMode: "balanced",
   sendKey: "enter",
   smartReplies: true,
@@ -275,9 +276,34 @@ function App() {
     }
     let cancelled = false;
     async function restoreSession() {
-      // Nettoie les paramètres OAuth de la barre d'adresse si présents.
-      if (window.location.search.includes("auth=")) {
+      const params = new URLSearchParams(window.location.search);
+      const oauthCode = params.get("oauth_code");
+      // Nettoie immédiatement les paramètres OAuth de la barre d'adresse.
+      if (oauthCode || window.location.search.includes("auth=")) {
         window.history.replaceState({}, document.title, window.location.pathname);
+      }
+      // 0. Échange un code OAuth à usage unique (60s) après redirection Google / Apple.
+      if (oauthCode) {
+        try {
+          const exRes = await fetch(`${API_BASE_URL}/api/auth/oauth/exchange`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify({ code: oauthCode }),
+          });
+          if (exRes.ok) {
+            const data = await exRes.json();
+            if (data?.access_token && data?.user) {
+              window.sessionStorage.setItem(TOKEN_STORAGE_KEY, data.access_token);
+              if (!cancelled) {
+                setAuth({ token: data.access_token, user: data.user, checking: false });
+              }
+              return;
+            }
+          }
+        } catch {
+          // Passe aux méthodes suivantes
+        }
       }
       // 1. Tente l'access token en sessionStorage s'il existe.
       if (auth.token) {
@@ -375,6 +401,22 @@ function App() {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isLoading]);
+
+  useEffect(() => {
+    const preference = uiSettings.theme || "dark";
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const applyTheme = () => {
+      const resolved = preference === "system" ? (media.matches ? "dark" : "light") : preference;
+      document.documentElement.dataset.theme = resolved;
+      document.documentElement.style.colorScheme = resolved;
+    };
+    applyTheme();
+    if (preference === "system") {
+      media.addEventListener("change", applyTheme);
+      return () => media.removeEventListener("change", applyTheme);
+    }
+    return undefined;
+  }, [uiSettings.theme]);
 
   useEffect(() => {
     function onKeyDown(event) {
@@ -580,9 +622,42 @@ function App() {
   }
 
   async function handleSend(text) {
-    const message = text.trim();
-    if (!message || isLoading || !auth.token) {
+    let message = text.trim();
+    const attached = selectedFile;
+    if ((!message && !attached) || isLoading || !auth.token) {
       return;
+    }
+
+    if (attached) {
+      const maxBytes = 2 * 1024 * 1024;
+      if (attached.size > maxBytes) {
+        setMessages((current) => [
+          ...current,
+          {
+            role: "olympia",
+            text: `Le fichier "${attached.name}" dépasse la limite de 2 Mo.`,
+            isError: true,
+            sentAt: new Date().toISOString(),
+          },
+        ]);
+        clearSelectedFile();
+        return;
+      }
+      const isTextLike =
+        attached.type.startsWith("text/") ||
+        /\.(txt|md|csv|json|log)$/i.test(attached.name);
+      if (isTextLike) {
+        try {
+          const rawContent = (await attached.text()).trim().slice(0, 3500);
+          const attachmentBlock = `[Pièce jointe : ${attached.name}]\n${rawContent}`;
+          message = message ? `${message}\n\n${attachmentBlock}` : attachmentBlock;
+        } catch {
+          message = message || `[Pièce jointe : ${attached.name}]`;
+        }
+      } else {
+        const note = `[Pièce jointe : ${attached.name} (${Math.max(1, Math.round(attached.size / 1024))} Ko)]`;
+        message = message ? `${message}\n\n${note}` : `${note}\nPeux-tu m'aider à analyser ce document ?`;
+      }
     }
 
     const currentRequest = requestId.current + 1;
@@ -727,7 +802,7 @@ function App() {
 
   function composeAndSend(generalText = inputValue) {
     const message = composeOutgoingMessage(generalText, pendingQuestions, smartAnswers);
-    if (!message.trim() || isLoading) {
+    if ((!message.trim() && !selectedFile) || isLoading) {
       return;
     }
     setSmartAnswers({});

@@ -32,15 +32,22 @@ function OlympicRings() {
 function GoogleIcon() {
   return (
     <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-      <path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.8-5.4 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.3 14.6 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12s4.3 9.6 9.6 9.6c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.1-.2-1.6H12z" />
-    </svg>
-  );
-}
-
-function AppleIcon() {
-  return (
-    <svg className="h-4 w-4 shrink-0 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.613 0 2.886.06 4.374 2.19-.13.09-2.383 1.37-2.383 4.19 0 3.26 2.854 4.42 2.955 4.45z" />
+      <path
+        fill="#4285F4"
+        d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+      />
+      <path
+        fill="#34A853"
+        d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+      />
     </svg>
   );
 }
@@ -754,57 +761,39 @@ function AuthView({ apiBaseUrl, initialError = "", onAuthenticated }) {
                 <span className="h-px flex-1 bg-white/10" />
               </div>
 
-              {/* 4 méthodes alternatives : Google, Apple, Passkey, Code OTP E-mail */}
-              <div className="grid grid-cols-2 gap-2.5">
+              {/* 3 méthodes alternatives actives : Google, Passkey, Code OTP E-mail */}
+              <div className="flex flex-col gap-2.5">
                 <button
                   type="button"
                   disabled={isSubmitting}
                   onClick={() => handleOAuthStart("google")}
-                  title={
-                    providers.google_enabled
-                      ? "Se connecter avec Google"
-                      : "Configurer GOOGLE_OAUTH_CLIENT_ID dans .env"
-                  }
-                  className="flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-3 text-xs font-medium text-gray-200 transition-colors hover:bg-white/[0.09] disabled:opacity-50"
+                  className="flex min-h-11 w-full items-center justify-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.04] px-3 text-xs font-medium text-gray-200 transition-colors hover:bg-white/[0.09] disabled:opacity-50"
                 >
                   <GoogleIcon />
-                  Google
+                  Continuer avec Google
                 </button>
 
-                <button
-                  type="button"
-                  disabled={isSubmitting}
-                  onClick={() => handleOAuthStart("apple")}
-                  title={
-                    providers.apple_enabled
-                      ? "Se connecter avec Apple"
-                      : "Configurer APPLE_OAUTH_* dans .env"
-                  }
-                  className="flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-3 text-xs font-medium text-gray-200 transition-colors hover:bg-white/[0.09] disabled:opacity-50"
-                >
-                  <AppleIcon />
-                  Apple
-                </button>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={handlePasskeyLogin}
+                    className="flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-3 text-xs font-medium text-gray-200 transition-colors hover:bg-white/[0.09] disabled:opacity-50"
+                  >
+                    <Fingerprint size={15} className="text-red-400" aria-hidden="true" />
+                    Passkey
+                  </button>
 
-                <button
-                  type="button"
-                  disabled={isSubmitting}
-                  onClick={handlePasskeyLogin}
-                  className="flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-3 text-xs font-medium text-gray-200 transition-colors hover:bg-white/[0.09] disabled:opacity-50"
-                >
-                  <Fingerprint size={15} className="text-red-400" aria-hidden="true" />
-                  Passkey
-                </button>
-
-                <button
-                  type="button"
-                  disabled={isSubmitting}
-                  onClick={() => switchMode("magic")}
-                  className="flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-3 text-xs font-medium text-gray-200 transition-colors hover:bg-white/[0.09] disabled:opacity-50"
-                >
-                  <KeyRound size={15} className="text-red-400" aria-hidden="true" />
-                  Code e-mail
-                </button>
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => switchMode("magic")}
+                    className="flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-3 text-xs font-medium text-gray-200 transition-colors hover:bg-white/[0.09] disabled:opacity-50"
+                  >
+                    <KeyRound size={15} className="text-red-400" aria-hidden="true" />
+                    Code e-mail
+                  </button>
+                </div>
               </div>
             </>
           ) : null}
@@ -841,15 +830,9 @@ function AuthView({ apiBaseUrl, initialError = "", onAuthenticated }) {
                 >
                   {cooldown > 0 ? `Renvoyer dans ${cooldown}s` : "Renvoyer le code"}
                 </button>
-                {pendingAuth ? (
-                  <button
-                    type="button"
-                    onClick={() => onAuthenticated(pendingAuth)}
-                    className="text-red-400 hover:text-red-300"
-                  >
-                    Vérifier plus tard →
-                  </button>
-                ) : null}
+                <span className="text-[11px] text-gray-500">
+                  Vérification obligatoire pour activer ton compte
+                </span>
               </div>
             </form>
           ) : null}

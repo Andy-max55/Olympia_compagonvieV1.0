@@ -283,8 +283,19 @@ def test_lot2_oauth_google_and_apple_pkce_and_identity_linking(auth_env, monkeyp
         )
         assert u1.id == u2.id
         assert db.query(User).filter(User.email == "omni@example.com").count() == 1
+
+        # Code d'échange OAuth à usage unique (60s) : marche 1 fois, rejeté en 400 au rejeu
+        exchange_code = oauth_module._create_oauth_exchange_code(db, u1)
     finally:
         db.close()
+
+    ex_ok = client.post("/api/auth/oauth/exchange", json={"code": exchange_code})
+    assert ex_ok.status_code == 200
+    assert ex_ok.json()["access_token"]
+    assert ex_ok.json()["user"]["email"] == "omni@example.com"
+
+    ex_replay = client.post("/api/auth/oauth/exchange", json={"code": exchange_code})
+    assert ex_replay.status_code == 400
 
 
 # ---------------------------------------------------------------------------

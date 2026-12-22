@@ -20,6 +20,7 @@ from app.core.auth_service import (
 )
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.email_validation import validate_real_email
 from app.core.mailer import is_dev_mailer, send_auth_email
 from app.core.rate_limit import auth_rate_limiter
 from app.core.security import (
@@ -98,7 +99,7 @@ def register(
     db: DbSession,
 ) -> TokenResponse:
     auth_rate_limiter.check(_client_ip(request))
-    normalized_email = str(payload.email).strip().lower()
+    normalized_email = validate_real_email(str(payload.email))
     user = User(
         id=str(uuid4()),
         nom=payload.nom,
@@ -453,7 +454,7 @@ def request_magic_link(
     db: DbSession,
 ) -> MessageResponse:
     auth_rate_limiter.check(_client_ip(request))
-    normalized_email = str(payload.email).strip().lower()
+    normalized_email = validate_real_email(str(payload.email))
     user = db.query(User).filter(User.email == normalized_email).first()
     otp = create_otp_token(
         db=db,

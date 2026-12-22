@@ -78,6 +78,10 @@ class Settings(BaseSettings):
     # Mailer transactionnel (Resend API en prod, console dev si absent)
     RESEND_API_KEY: str | None = Field(default=None)
     EMAIL_FROM: str = Field(default="Olympia <no-reply@olympia.local>")
+    VERIFY_EMAIL_DNS: bool = Field(
+        default=True,
+        description="Vérifie l'existence DNS/MX réelle du domaine e-mail à l'inscription.",
+    )
 
     # Rate limiting distribué (Upstash Redis REST API — fallback mémoire en local)
     UPSTASH_REDIS_REST_URL: str | None = Field(default=None)

@@ -11,6 +11,7 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 
 from app.core.config import Settings
+from app.core.email_validation import validate_real_email
 from app.core.observability import scrub_sentry_event
 from app.core.rate_limit import SlidingWindowRateLimiter
 
@@ -93,3 +94,53 @@ def test_scrub_sentry_event_filters_sensitive_headers() -> None:
     assert headers["X-API-Key"] == "[Filtered]"
     assert headers["User-Agent"] == "OlympiaTest"
     assert "cookies" not in cleaned["request"]
+
+
+def test_email_validation_blocks_disposable_domains() -> None:
+    for fake in ("test@yopmail.com", "user@tempmail.com", "foo@sub.mailinator.com"):
+        with pytest.raises(HTTPException) as exc:
+            validate_real_email(fake)
+        assert exc.value.status_code == 422
+        assert "jetables" in exc.value.detail.lower()
+
+
+def test_email_validation_blocks_unresolvable_domain() -> None:
+    with patch("app.core.email_validation._domain_accepts_mail", return_value=False):
+        with pytest.raises(HTTPException) as exc:
+            validate_real_email("fake@domaine-qui-nexiste-pas-xyz.invalid")
+        assert exc.value.status_code == 422
+
+
+def test_email_validation_accepts_valid_resolvable_domain() -> None:
+    with patch("app.core.email_validation._domain_accepts_mail", return_value=True):
+        assert validate_real_email("  Athlete@Gmail.com ") == "athlete@gmail.com"
+
+
+def test_health_endpoint_returns_ok() -> None:
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    client = TestClient(app)
+    res = client.get("/health")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["status"] == "ok"
+    assert "service" in body
+    assert "environment" in body
+
+
+def test_oauth_start_does_not_leak_env_details_when_unconfigured(monkeypatch: pytest.MonkeyPatch) -> None:
+    from fastapi.testclient import TestClient
+
+    from app.core import config as config_module
+    from app.main import app
+
+    monkeypatch.setattr(config_module.settings, "GOOGLE_OAUTH_CLIENT_ID", None)
+    monkeypatch.setattr(config_module.settings, "GOOGLE_OAUTH_CLIENT_SECRET", None)
+    client = TestClient(app)
+    res = client.get("/api/auth/oauth/google/start")
+    assert res.status_code == 503
+    detail = res.json()["detail"].lower()
+    assert ".env" not in detail
+    assert "google_oauth_client_id" not in detail
