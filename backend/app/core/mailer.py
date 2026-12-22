@@ -1,17 +1,28 @@
-"""Service d'envoi d'e-mails transactionnels (Resend API en prod, console dev en local)."""
+"""Service d'envoi d'e-mails transactionnels (Brevo ou Resend API en prod, console dev en local)."""
 
 from __future__ import annotations
+
+from email.utils import parseaddr
 
 import httpx
 
 from app.core.config import settings
 
+_BREVO_ENDPOINT = "https://api.brevo.com/v3/smtp/email"
 _RESEND_ENDPOINT = "https://api.resend.com/emails"
+
+
+def _parse_sender(raw_from: str) -> tuple[str, str]:
+    """Extrait (nom, adresse) depuis 'Olympia <contact@exemple.com>'."""
+    name, addr = parseaddr(raw_from or "")
+    cleaned_name = name.strip() or "Olympia"
+    cleaned_addr = addr.strip() or (raw_from or "").strip()
+    return cleaned_name, cleaned_addr
 
 
 def is_dev_mailer() -> bool:
     """True lorsque aucun fournisseur d'e-mail externe n'est configuré."""
-    return not bool(settings.RESEND_API_KEY)
+    return not bool(settings.BREVO_API_KEY or settings.RESEND_API_KEY)
 
 
 def send_auth_email(
@@ -25,7 +36,8 @@ def send_auth_email(
 ) -> str | None:
     """Envoie un e-mail transactionnel.
 
-    - En production (``RESEND_API_KEY`` défini) : envoie via HTTPS Resend API et retourne ``None``.
+    - En production (``BREVO_API_KEY`` prioritaire ou ``RESEND_API_KEY``) :
+      envoie via HTTPS et retourne ``None``.
     - En développement local : affiche le code dans la console backend et retourne le code
       uniquement si ``DEBUG_MODE=True`` pour faciliter les tests locaux.
     """
@@ -40,11 +52,37 @@ def send_auth_email(
       <p style="font-size:12px;color:#9ca3af;line-height:1.5;">{footer_note}</p>
     </div>
     """
+    text_body = f"{title}\n\n{intro}\n\nCode : {code}\n\n{footer_note}"
+
+    if settings.BREVO_API_KEY:
+        sender_name, sender_email = _parse_sender(settings.EMAIL_FROM)
+        try:
+            with httpx.Client(timeout=8.0) as client:
+                res = client.post(
+                    _BREVO_ENDPOINT,
+                    headers={
+                        "api-key": settings.BREVO_API_KEY,
+                        "Content-Type": "application/json",
+                        "Accept": "application/json",
+                    },
+                    json={
+                        "sender": {"name": sender_name, "email": sender_email},
+                        "to": [{"email": to_email}],
+                        "subject": subject,
+                        "htmlContent": html,
+                        "textContent": text_body,
+                    },
+                )
+            if res.status_code >= 400:
+                print(f"=== MAILER BREVO REFUSÉ (HTTP {res.status_code}) ===")
+        except Exception:
+            print("=== MAILER BREVO ERREUR D'ENVOI ===")
+        return None
 
     if settings.RESEND_API_KEY:
         try:
             with httpx.Client(timeout=8.0) as client:
-                client.post(
+                res = client.post(
                     _RESEND_ENDPOINT,
                     headers={
                         "Authorization": f"Bearer {settings.RESEND_API_KEY}",
@@ -55,11 +93,13 @@ def send_auth_email(
                         "to": [to_email],
                         "subject": subject,
                         "html": html,
-                        "text": f"{title}\n\n{intro}\n\nCode : {code}\n\n{footer_note}",
+                        "text": text_body,
                     },
                 )
+            if res.status_code >= 400:
+                print(f"=== MAILER RESEND REFUSÉ (HTTP {res.status_code}) ===")
         except Exception:
-            print(f"=== MAILER ERREUR D'ENVOI POUR {to_email} ===")
+            print("=== MAILER ERREUR D'ENVOI ===")
         return None
 
     print(
