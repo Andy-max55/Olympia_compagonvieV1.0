@@ -144,3 +144,37 @@ def test_oauth_start_does_not_leak_env_details_when_unconfigured(monkeypatch: py
     detail = res.json()["detail"].lower()
     assert ".env" not in detail
     assert "google_oauth_client_id" not in detail
+
+
+def test_brevo_mailer_sends_https_request() -> None:
+    from app.core import mailer as mailer_module
+
+    mock_response = MagicMock()
+    mock_response.status_code = 201
+
+    mock_client = MagicMock()
+    mock_client.__enter__.return_value = mock_client
+    mock_client.__exit__.return_value = None
+    mock_client.post.return_value = mock_response
+
+    with (
+        patch("app.core.mailer.settings.BREVO_API_KEY", "xkeysib-test-key"),
+        patch("app.core.mailer.settings.EMAIL_FROM", "Olympia <contact@example.com>"),
+        patch("app.core.mailer.httpx.Client", return_value=mock_client),
+    ):
+        result = mailer_module.send_auth_email(
+            to_email="athlete@example.com",
+            subject="Code Olympia",
+            title="Bienvenue",
+            intro="Ton code :",
+            code="123456",
+            footer_note="Expire dans 15 min.",
+        )
+
+    assert result is None
+    mock_client.post.assert_called_once()
+    call_args, call_kwargs = mock_client.post.call_args
+    assert call_args[0] == "https://api.brevo.com/v3/smtp/email"
+    assert call_kwargs["headers"]["api-key"] == "xkeysib-test-key"
+    assert call_kwargs["json"]["sender"]["email"] == "contact@example.com"
+    assert call_kwargs["json"]["to"] == [{"email": "athlete@example.com"}]

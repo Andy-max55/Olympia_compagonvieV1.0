@@ -75,7 +75,8 @@ class Settings(BaseSettings):
         description="Passer à True en production HTTPS.",
     )
 
-    # Mailer transactionnel (Resend API en prod, console dev si absent)
+    # Mailer transactionnel (Brevo ou Resend API en prod, console dev si absent)
+    BREVO_API_KEY: str | None = Field(default=None)
     RESEND_API_KEY: str | None = Field(default=None)
     EMAIL_FROM: str = Field(default="Olympia <no-reply@olympia.local>")
     VERIFY_EMAIL_DNS: bool = Field(
@@ -111,6 +112,7 @@ class Settings(BaseSettings):
     @field_validator(
         "GOOGLE_API_KEY",
         "DATABASE_URL",
+        "BREVO_API_KEY",
         "RESEND_API_KEY",
         "UPSTASH_REDIS_REST_URL",
         "UPSTASH_REDIS_REST_TOKEN",

@@ -9,6 +9,25 @@ export function isWebAuthnSupported() {
   );
 }
 
+function formatWebAuthnError(err, mode) {
+  const name = err?.name || "";
+  if (name === "NotAllowedError" || name === "AbortError") {
+    return mode === "login"
+      ? "Aucune Passkey trouvée ou connexion annulée sur cet appareil."
+      : "Enregistrement de la Passkey annulé ou délai dépassé.";
+  }
+  if (name === "InvalidStateError") {
+    return "Cet appareil possède déjà une Passkey enregistrée pour ce compte.";
+  }
+  if (name === "SecurityError") {
+    return "Les Passkeys ne sont pas disponibles sur cette adresse.";
+  }
+  if (name === "NotSupportedError") {
+    return "Cet appareil ou navigateur ne prend pas en charge cette Passkey.";
+  }
+  return "Opération biométrique impossible pour le moment.";
+}
+
 function base64urlToBuffer(base64url) {
   const normalized = String(base64url).replace(/-/g, "+").replace(/_/g, "/");
   const padLen = (4 - (normalized.length % 4)) % 4;
@@ -44,7 +63,12 @@ export async function createPasskeyCredential(options) {
     })),
   };
 
-  const cred = await navigator.credentials.create({ publicKey });
+  let cred;
+  try {
+    cred = await navigator.credentials.create({ publicKey });
+  } catch (err) {
+    throw new Error(formatWebAuthnError(err, "register"));
+  }
   if (!cred) {
     throw new Error("Enregistrement biométrique annulé.");
   }
@@ -70,7 +94,12 @@ export async function getPasskeyAssertion(options) {
     })),
   };
 
-  const cred = await navigator.credentials.get({ publicKey });
+  let cred;
+  try {
+    cred = await navigator.credentials.get({ publicKey });
+  } catch (err) {
+    throw new Error(formatWebAuthnError(err, "login"));
+  }
   if (!cred) {
     throw new Error("Authentification biométrique annulée.");
   }
