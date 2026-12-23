@@ -263,36 +263,228 @@ html[data-theme="light"] *::-webkit-scrollbar-thumb {
   background-color: rgba(15, 23, 42, 0.2);
 }
 
-.olympia-markdown,
-.olympia-markdown p,
-.olympia-markdown li,
-.olympia-markdown a,
-.olympia-markdown code,
-.olympia-markdown pre {
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  word-break: break-word;
+/* ==========================================================================
+   V1.1 — WALLPAPERS SVG PERSONNALISABLES (Performance / Musculation / Récup / Uni)
+   ========================================================================== */
+.olympia-wallpaper-performance {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220' fill='none' stroke='%23ffffff' stroke-opacity='0.065' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg transform='translate(20,24) rotate(-18)'%3E%3Cpath d='M4 10h16M2 6v8M6 5v10M18 5v10M22 6v8'/%3E%3C/g%3E%3Cg transform='translate(108,22)'%3E%3Cpath d='M2 12h4l3-7 4 14 3-7h6'/%3E%3C/g%3E%3Cg transform='translate(174,56) rotate(14)'%3E%3Cpath d='M13 2L4 14h7l-1 8 9-12h-7l1-8z'/%3E%3C/g%3E%3Cg transform='translate(46,108) rotate(10)'%3E%3Ccircle cx='12' cy='13' r='8'/%3E%3Cpath d='M12 9v4l2.5 2M9 2h6M12 2v3'/%3E%3C/g%3E%3Cg transform='translate(128,118) rotate(-10)'%3E%3Cpath d='M12 2c2 4 6 6 6 11a6 6 0 01-12 0c0-3 2-5 3-7 0 2 1 3 2 3-1-3 0-5 1-7z'/%3E%3C/g%3E%3Cg transform='translate(28,176)'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M12 1v3M12 20v3M1 12h3M20 12h3'/%3E%3C/g%3E%3Cg transform='translate(154,174) rotate(-12)'%3E%3Cpath d='M4 10h16M2 6v8M6 5v10M18 5v10M22 6v8'/%3E%3C/g%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 220px 220px;
 }
 
-.olympia-markdown pre {
-  overflow-x: auto;
+.olympia-wallpaper-musculation {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 200 200' fill='none' stroke='%23ffffff' stroke-opacity='0.065' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg transform='translate(22,26) rotate(-20)'%3E%3Cpath d='M3 10h22M1 6v8M5 4v12M23 4v12M27 6v8'/%3E%3C/g%3E%3Cg transform='translate(128,34)'%3E%3Ccircle cx='14' cy='14' r='11'/%3E%3Ccircle cx='14' cy='14' r='3.5'/%3E%3C/g%3E%3Cg transform='translate(80,104) rotate(16)'%3E%3Cpath d='M4 10h16M2 6v8M6 5v10M18 5v10M22 6v8'/%3E%3C/g%3E%3Cg transform='translate(152,146) rotate(-12)'%3E%3Cpath d='M8 6h8l2 14H6L8 6zM10 6a2 2 0 014 0'/%3E%3C/g%3E%3Cg transform='translate(26,148)'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/g%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 200px 200px;
 }
 
-.olympia-markdown strong {
-  font-weight: 600;
+.olympia-wallpaper-recuperation {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220' fill='none' stroke='%23ffffff' stroke-opacity='0.065' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg transform='translate(24,28)'%3E%3Cpath d='M2 12h4l3-7 4 14 3-7h6'/%3E%3C/g%3E%3Cg transform='translate(132,26) rotate(-15)'%3E%3Cpath d='M16 4a8 8 0 100 16 6.5 6.5 0 010-16z'/%3E%3C/g%3E%3Cg transform='translate(80,106)'%3E%3Cpath d='M12 2c4 6 7 9 7 13a7 7 0 01-14 0c0-4 3-7 7-13z'/%3E%3C/g%3E%3Cg transform='translate(156,136)'%3E%3Cpath d='M2 10c3-4 6-4 9 0s6 4 9 0M2 16c3-4 6-4 9 0s6 4 9 0'/%3E%3C/g%3E%3Cg transform='translate(32,164)'%3E%3Cpath d='M12 20s-7-4.5-9-9a5 5 0 019-4 5 5 0 019 4c-2 4.5-9 9-9 9z'/%3E%3C/g%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 220px 220px;
 }
 
-.olympia-markdown ul {
-  list-style-type: disc;
+.olympia-wallpaper-uni {
+  background-image: none;
 }
 
-.olympia-markdown ol {
-  list-style-type: decimal;
+html[data-theme="light"] .olympia-wallpaper-performance {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220' fill='none' stroke='%230f172a' stroke-opacity='0.06' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg transform='translate(20,24) rotate(-18)'%3E%3Cpath d='M4 10h16M2 6v8M6 5v10M18 5v10M22 6v8'/%3E%3C/g%3E%3Cg transform='translate(108,22)'%3E%3Cpath d='M2 12h4l3-7 4 14 3-7h6'/%3E%3C/g%3E%3Cg transform='translate(174,56) rotate(14)'%3E%3Cpath d='M13 2L4 14h7l-1 8 9-12h-7l1-8z'/%3E%3C/g%3E%3Cg transform='translate(46,108) rotate(10)'%3E%3Ccircle cx='12' cy='13' r='8'/%3E%3Cpath d='M12 9v4l2.5 2M9 2h6M12 2v3'/%3E%3C/g%3E%3Cg transform='translate(128,118) rotate(-10)'%3E%3Cpath d='M12 2c2 4 6 6 6 11a6 6 0 01-12 0c0-3 2-5 3-7 0 2 1 3 2 3-1-3 0-5 1-7z'/%3E%3C/g%3E%3Cg transform='translate(28,176)'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M12 1v3M12 20v3M1 12h3M20 12h3'/%3E%3C/g%3E%3Cg transform='translate(154,174) rotate(-12)'%3E%3Cpath d='M4 10h16M2 6v8M6 5v10M18 5v10M22 6v8'/%3E%3C/g%3E%3C/svg%3E");
 }
 
-.glass-panel.bg-red-500\/10 {
-  background-color: rgb(239 68 68 / 0.1);
-  box-shadow:
-    0 0 28px rgba(239, 68, 68, 0.22),
-    0 4px 30px rgba(0, 0, 0, 0.1);
+html[data-theme="light"] .olympia-wallpaper-musculation {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 200 200' fill='none' stroke='%230f172a' stroke-opacity='0.06' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg transform='translate(22,26) rotate(-20)'%3E%3Cpath d='M3 10h22M1 6v8M5 4v12M23 4v12M27 6v8'/%3E%3C/g%3E%3Cg transform='translate(128,34)'%3E%3Ccircle cx='14' cy='14' r='11'/%3E%3Ccircle cx='14' cy='14' r='3.5'/%3E%3C/g%3E%3Cg transform='translate(80,104) rotate(16)'%3E%3Cpath d='M4 10h16M2 6v8M6 5v10M18 5v10M22 6v8'/%3E%3C/g%3E%3Cg transform='translate(152,146) rotate(-12)'%3E%3Cpath d='M8 6h8l2 14H6L8 6zM10 6a2 2 0 014 0'/%3E%3C/g%3E%3Cg transform='translate(26,148)'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+html[data-theme="light"] .olympia-wallpaper-recuperation {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220' fill='none' stroke='%230f172a' stroke-opacity='0.06' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg transform='translate(24,28)'%3E%3Cpath d='M2 12h4l3-7 4 14 3-7h6'/%3E%3C/g%3E%3Cg transform='translate(132,26) rotate(-15)'%3E%3Cpath d='M16 4a8 8 0 100 16 6.5 6.5 0 010-16z'/%3E%3C/g%3E%3Cg transform='translate(80,106)'%3E%3Cpath d='M12 2c4 6 7 9 7 13a7 7 0 01-14 0c0-4 3-7 7-13z'/%3E%3C/g%3E%3Cg transform='translate(156,136)'%3E%3Cpath d='M2 10c3-4 6-4 9 0s6 4 9 0M2 16c3-4 6-4 9 0s6 4 9 0'/%3E%3C/g%3E%3Cg transform='translate(32,164)'%3E%3Cpath d='M12 20s-7-4.5-9-9a5 5 0 019-4 5 5 0 019 4c-2 4.5-9 9-9 9z'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* ==========================================================================
+   V1.1 — BULLES APPLE LIQUID GLASS (effet verre dépoli / goutte d'eau)
+   ========================================================================== */
+.olympia-bubble-user {
+  background: rgba(110, 22, 32, 0.46);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  border: 1px solid rgba(248, 113, 113, 0.24);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  will-change: backdrop-filter;
+}
+
+.olympia-bubble-assistant {
+  background: rgba(28, 22, 24, 0.56);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  will-change: backdrop-filter;
+}
+
+html[data-theme="light"] .olympia-bubble-user {
+  background: rgba(185, 28, 28, 0.14);
+  border: 1px solid rgba(185, 28, 28, 0.25);
+  box-shadow: 0 8px 24px rgba(185, 28, 28, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+html[data-theme="light"] .olympia-bubble-assistant {
+  background: rgba(255, 255, 255, 0.54);
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+
+/* ==========================================================================
+   V1.1 — TIROIR HISTORIQUE GLASS (style Gemini Android / Apple Liquid Glass)
+   ========================================================================== */
+.olympia-glass-drawer {
+  background: rgba(12, 12, 16, 0.86);
+  backdrop-filter: blur(28px) saturate(160%);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  border-right: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 24px 0 64px rgba(0, 0, 0, 0.52);
+}
+
+html[data-theme="light"] .olympia-glass-drawer {
+  background: rgba(255, 255, 255, 0.86);
+  border-right: 1px solid rgba(15, 23, 42, 0.1);
+  box-shadow: 20px 0 56px rgba(15, 23, 42, 0.14);
+}
+
+/* ==========================================================================
+   V1.2 — AURORE ROUGE OLYMPIA (jeu de lumière façon Gemini Android, en rouge)
+   ========================================================================== */
+@keyframes olympia-aurora-drift {
+  0%,
+  100% {
+    transform: translate3d(-4%, 0, 0) scale(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate3d(4%, -3%, 0) scale(1.1);
+    opacity: 1;
+  }
+}
+
+@keyframes olympia-aurora-sweep {
+  0% {
+    transform: translateY(40%);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(-12%);
+    opacity: 0;
+  }
+}
+
+.olympia-aurora {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 65%;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.olympia-aurora::before {
+  content: "";
+  position: absolute;
+  left: -15%;
+  right: -15%;
+  bottom: -28%;
+  height: 105%;
+  background:
+    radial-gradient(60% 55% at 20% 100%, rgba(239, 68, 68, 0.62), transparent 70%),
+    radial-gradient(55% 50% at 80% 104%, rgba(190, 24, 93, 0.46), transparent 72%),
+    radial-gradient(70% 60% at 50% 108%, rgba(220, 38, 38, 0.7), transparent 76%);
+  filter: blur(26px);
+  animation: olympia-aurora-drift 7s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.olympia-aurora--sweep::after {
+  content: "";
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  bottom: 0;
+  height: 130%;
+  background: linear-gradient(
+    to top,
+    rgba(248, 113, 113, 0) 0%,
+    rgba(239, 68, 68, 0.6) 28%,
+    rgba(153, 27, 27, 0.2) 58%,
+    transparent 85%
+  );
+  filter: blur(18px);
+  animation: olympia-aurora-sweep 2.6s ease-out forwards;
+}
+
+html[data-theme="light"] .olympia-aurora {
+  opacity: 0.78;
+}
+
+@keyframes olympia-composer-shimmer {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px rgba(239, 68, 68, 0.45),
+      0 8px 32px rgba(220, 38, 38, 0.28),
+      0 -4px 24px rgba(248, 113, 113, 0.18);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1.5px rgba(248, 113, 113, 0.75),
+      0 10px 42px rgba(220, 38, 38, 0.45),
+      0 -6px 32px rgba(190, 24, 93, 0.28);
+  }
+}
+
+.olympia-composer-active {
+  border-color: rgba(248, 113, 113, 0.55) !important;
+  animation: olympia-composer-shimmer 1.8s ease-in-out infinite;
+}
+
+/* Entrée douce du logo d'accueil */
+@keyframes olympia-logo-float {
+  0%,
+  100% {
+    transform: translateY(0);
+    filter: drop-shadow(0 0 26px rgba(220, 38, 38, 0.38));
+  }
+  50% {
+    transform: translateY(-6px);
+    filter: drop-shadow(0 0 44px rgba(239, 68, 68, 0.6));
+  }
+}
+
+.olympia-logo-hero {
+  animation: olympia-logo-float 5.5s ease-in-out infinite;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* Colonne latérale intégrée sur ordinateur : pas d'ombre portée */
+@media (min-width: 768px) {
+  .olympia-glass-drawer {
+    box-shadow: none;
+  }
+}
+
+/* Accessibilité : réduit les animations si l'utilisateur le demande */
+@media (prefers-reduced-motion: reduce) {
+  .olympia-aurora::before,
+  .olympia-aurora--sweep::after,
+  .olympia-logo-hero,
+  .olympia-thinking-ring,
+  .olympia-thinking-logo {
+    animation: none !important;
+  }
 }
