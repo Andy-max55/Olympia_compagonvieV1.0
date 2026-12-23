@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" fill="none" role="img" aria-label="Olympia">
+  <defs>
+    <!-- Top ring goes UNDER left ring at upper-left, and UNDER right ring at lower-center-left -->
+    <mask id="ring-top-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#fff"/>
+      <g>
+        <clipPath id="clip-ul"><rect x="140" y="280" width="240" height="220"/></clipPath>
+        <circle cx="320" cy="635" r="245" stroke="#000" stroke-width="84" fill="none" clip-path="url(#clip-ul)"/>
+      </g>
+      <g>
+        <clipPath id="clip-cl"><rect x="410" y="510" width="120" height="190"/></clipPath>
+        <circle cx="704" cy="635" r="245" stroke="#000" stroke-width="84" fill="none" clip-path="url(#clip-cl)"/>
+      </g>
+    </mask>
+
+    <!-- Left ring goes UNDER top ring at center-right, and UNDER right ring at bottom-center -->
+    <mask id="ring-left-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#fff"/>
+      <g>
+        <clipPath id="clip-cr"><rect x="490" y="520" width="130" height="180"/></clipPath>
+        <circle cx="512" cy="380" r="250" stroke="#000" stroke-width="84" fill="none" clip-path="url(#clip-cr)"/>
+      </g>
+      <g>
+        <clipPath id="clip-bc"><rect x="430" y="730" width="170" height="200"/></clipPath>
+        <circle cx="704" cy="635" r="245" stroke="#000" stroke-width="84" fill="none" clip-path="url(#clip-bc)"/>
+      </g>
+    </mask>
+
+    <!-- Right ring goes UNDER top ring at upper-right -->
+    <mask id="ring-right-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#fff"/>
+      <g>
+        <clipPath id="clip-ur"><rect x="640" y="280" width="240" height="220"/></clipPath>
+        <circle cx="512" cy="380" r="250" stroke="#000" stroke-width="84" fill="none" clip-path="url(#clip-ur)"/>
+      </g>
+    </mask>
+
+    <!-- Solid central flame sits BEHIND the front arcs of all 3 rings + has an inner hollow core -->
+    <mask id="flame-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#fff"/>
+      <!-- Inner hollow flame cutout -->
+      <path fill="#000" d="M506 340C522 378 522 414 504 446C484 480 468 518 486 566C504 606 558 604 574 560C588 520 576 474 554 438C542 420 526 422 518 432C534 398 530 366 506 340Z"/>
+      <!-- Ring cutouts so rings pass cleanly in front of the flame with crisp negative-space gaps -->
+      <circle cx="320" cy="635" r="245" stroke="#000" stroke-width="82" fill="none"/>
+      <circle cx="704" cy="635" r="245" stroke="#000" stroke-width="82" fill="none"/>
+      <g>
+        <clipPath id="clip-flame-bot"><rect x="360" y="540" width="310" height="160"/></clipPath>
+        <circle cx="512" cy="380" r="250" stroke="#000" stroke-width="82" fill="none" clip-path="url(#clip-flame-bot)"/>
+      </g>
+    </mask>
+  </defs>
+
+  <!-- Central solid filled red flame -->
+  <path
+    fill="#DC2626"
+    mask="url(#flame-mask)"
+    d="M490 236C542 276 564 334 554 390C572 378 586 364 594 348C632 398 656 468 642 536C628 598 574 634 512 632C446 630 392 586 384 522C376 462 408 408 450 362C478 330 498 286 490 236Z"
+  />
+
+  <!-- 3 Interlocked Trefoil Rings -->
+  <g stroke="#DC2626" stroke-width="50" fill="none" stroke-linecap="round">
+    <circle cx="512" cy="380" r="250" mask="url(#ring-top-mask)"/>
+    <circle cx="320" cy="635" r="245" mask="url(#ring-left-mask)"/>
+    <circle cx="704" cy="635" r="245" mask="url(#ring-right-mask)"/>
+  </g>
+</svg>

@@ -571,7 +571,7 @@ function ProgramsView({ apiBaseUrl, token, onUnauthorized, onBackToChat, onAskCo
               <button
                 type="button"
                 onClick={onBackToChat}
-                className="mb-4 flex w-fit items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-xs text-gray-300 transition-colors hover:bg-white/[0.08] hover:text-white"
+                className="mb-4 flex w-fit items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-xs text-gray-300 transition-colors hover:bg-white/[0.08] hover:text-white md:hidden"
               >
                 <ArrowLeft size={14} aria-hidden="true" />
                 Retour au coach

@@ -41,7 +41,7 @@ const TABS = [
     label: "Apparence",
     group: "Paramètres",
     icon: Palette,
-    keywords: "apparence theme sombre clair systeme dark light verre glass halos lumiere densite horodatage heure",
+    keywords: "apparence theme sombre clair systeme dark light fond wallpaper motif performance musculation recuperation uni verre glass halos lumiere densite horodatage heure",
   },
   {
     id: "coach",
@@ -898,6 +898,28 @@ function SettingsModal({
                         { value: "dark", label: "Sombre" },
                         { value: "light", label: "Clair" },
                         { value: "system", label: "Système" },
+                      ]}
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium text-white">Fond du chat</p>
+                      <p className="text-xs text-gray-400">
+                        Motifs discrets en filigrane visibles à travers les bulles en verre dépoli.
+                      </p>
+                    </div>
+                    <SegmentedControl
+                      value={uiSettings.chatWallpaper || "performance"}
+                      onChange={(val) => {
+                        onUiSettingsChange({ chatWallpaper: val });
+                        showSaved("Fond du chat mis à jour");
+                      }}
+                      options={[
+                        { value: "performance", label: "Perf." },
+                        { value: "musculation", label: "Muscu" },
+                        { value: "recuperation", label: "Récup." },
+                        { value: "uni", label: "Uni" },
                       ]}
                     />
                   </div>

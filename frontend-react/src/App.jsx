@@ -3,14 +3,18 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
   ArrowUp,
-  Clock,
+  Check,
+  Copy,
+  CornerUpLeft,
   Dumbbell,
   Flame,
   Heart,
   Paperclip,
-  Plus,
-  Settings,
+  Share2,
+  SquarePen,
   Timer,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 
@@ -24,6 +28,7 @@ const TOKEN_STORAGE_KEY = "olympia_token";
 const UI_SETTINGS_STORAGE_KEY = "olympia_ui_settings";
 const DEFAULT_UI_SETTINGS = {
   theme: "dark",
+  chatWallpaper: "performance",
   experienceMode: "balanced",
   sendKey: "enter",
   smartReplies: true,
@@ -185,7 +190,7 @@ const MARKDOWN_COMPONENTS = {
 
 function OlympiaMarkdown({ text }) {
   return (
-    <div className="olympia-markdown select-text text-sm font-normal leading-relaxed text-gray-200">
+    <div className="olympia-markdown select-text text-[15px] font-normal leading-[1.7] text-gray-100">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={MARKDOWN_COMPONENTS}
@@ -212,20 +217,173 @@ function OlympicRings() {
 
 function OlympicRingsThinking() {
   return (
-    <div className="flex items-center gap-3.5" aria-hidden="true">
-      <svg
-        className="olympia-thinking-logo h-7 w-11 shrink-0 text-red-500"
-        viewBox="0 0 88 54"
-        fill="none"
+    <svg
+      className="olympia-thinking-logo h-8 w-12 shrink-0 text-red-500"
+      viewBox="0 0 88 54"
+      fill="none"
+      aria-hidden="true"
+    >
+      <circle className="olympia-thinking-ring" cx="20" cy="18" r="14" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
+      <circle className="olympia-thinking-ring" cx="32" cy="32" r="14" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
+      <circle className="olympia-thinking-ring" cx="44" cy="18" r="14" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
+      <circle className="olympia-thinking-ring" cx="56" cy="32" r="14" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
+      <circle className="olympia-thinking-ring" cx="68" cy="18" r="14" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function parseStructuredUserMessage(text) {
+  const raw = String(text || "");
+  const quoteRegex = /\[Réponse à "([^"]+)"\]\s*:\s*([\s\S]*?)(?=\n\s*\n\s*(?:\[Réponse à "|\[Message général\])|$)/g;
+  const quotes = [];
+  let match = quoteRegex.exec(raw);
+  while (match !== null) {
+    quotes.push({
+      question: match[1].trim(),
+      answer: match[2].trim(),
+    });
+    match = quoteRegex.exec(raw);
+  }
+  if (quotes.length === 0) {
+    return { quotes: [], general: raw };
+  }
+  const generalMatch = raw.match(/\[Message général\]\s*:\s*([\s\S]*)$/);
+  return {
+    quotes,
+    general: generalMatch ? generalMatch[1].trim() : "",
+  };
+}
+
+function stripMarkdownForSpeech(text) {
+  return String(text || "")
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/[*_~#>`]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function OlympiaMessageActions({ text }) {
+  const [copied, setCopied] = useState(false);
+  const [shared, setShared] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const timerRef = useRef(null);
+  const shareTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) window.clearTimeout(timerRef.current);
+      if (shareTimerRef.current) window.clearTimeout(shareTimerRef.current);
+      if (typeof window !== "undefined" && "speechSynthesis" in window && isSpeaking) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, [isSpeaking]);
+
+  async function handleCopy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      if (timerRef.current) window.clearTimeout(timerRef.current);
+      timerRef.current = window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard indisponible
+    }
+  }
+
+  async function handleShare() {
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "Olympia", text });
+        return;
+      } catch {
+        // Annulation ou fallback copie
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      setShared(true);
+      if (shareTimerRef.current) window.clearTimeout(shareTimerRef.current);
+      shareTimerRef.current = window.setTimeout(() => setShared(false), 2000);
+    } catch {
+      // ignore
+    }
+  }
+
+  function handleToggleSpeak() {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      setIsSpeaking((prev) => !prev);
+      return;
+    }
+    if (isSpeaking) {
+      window.speechSynthesis.cancel();
+      setIsSpeaking(false);
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(stripMarkdownForSpeech(text));
+    utterance.lang = "fr-FR";
+    utterance.rate = 1.02;
+    utterance.onend = () => setIsSpeaking(false);
+    utterance.onerror = () => setIsSpeaking(false);
+    setIsSpeaking(true);
+    window.speechSynthesis.speak(utterance);
+  }
+
+  return (
+    <div className="mt-3 flex items-center gap-1 border-t border-white/[0.08] pt-2.5">
+      <button
+        type="button"
+        onClick={handleCopy}
+        title={copied ? "Copié !" : "Copier"}
+        aria-label={copied ? "Message copié" : "Copier le message"}
+        className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
+          copied
+            ? "bg-emerald-500/15 text-emerald-400"
+            : "text-gray-400 hover:bg-white/10 hover:text-white"
+        }`}
       >
-        <circle className="olympia-thinking-ring" cx="20" cy="18" r="14" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
-        <circle className="olympia-thinking-ring" cx="32" cy="32" r="14" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
-        <circle className="olympia-thinking-ring" cx="44" cy="18" r="14" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
-        <circle className="olympia-thinking-ring" cx="56" cy="32" r="14" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
-        <circle className="olympia-thinking-ring" cx="68" cy="18" r="14" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
-      </svg>
-      <span className="text-xs tracking-wide text-gray-400">Olympia réfléchit…</span>
+        {copied ? <Check size={14} strokeWidth={2.2} /> : <Copy size={14} strokeWidth={1.75} />}
+      </button>
+
+      <button
+        type="button"
+        onClick={handleShare}
+        title={shared ? "Lien/texte copié" : "Partager"}
+        aria-label="Partager le message"
+        className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
+          shared
+            ? "bg-emerald-500/15 text-emerald-400"
+            : "text-gray-400 hover:bg-white/10 hover:text-white"
+        }`}
+      >
+        {shared ? <Check size={14} strokeWidth={2.2} /> : <Share2 size={14} strokeWidth={1.75} />}
+      </button>
+
+      <button
+        type="button"
+        onClick={handleToggleSpeak}
+        title={isSpeaking ? "Arrêter la lecture" : "Écouter"}
+        aria-label={isSpeaking ? "Arrêter la lecture audio" : "Lire le message à voix haute"}
+        aria-pressed={isSpeaking}
+        className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
+          isSpeaking
+            ? "bg-red-500/20 text-red-400"
+            : "text-gray-400 hover:bg-white/10 hover:text-white"
+        }`}
+      >
+        {isSpeaking ? <VolumeX size={14} strokeWidth={1.9} /> : <Volume2 size={14} strokeWidth={1.75} />}
+      </button>
     </div>
+  );
+}
+
+function MenuTwoLinesIcon() {
+  return (
+    <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
+      <line x1="4" y1="9" x2="20" y2="9" />
+      <line x1="4" y1="15" x2="15" y2="15" />
+    </svg>
   );
 }
 
@@ -250,7 +408,11 @@ function App() {
   const [selectedFile, setSelectedFile] = useState(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [settingsInitialTab, setSettingsInitialTab] = useState("general");
-  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches,
+  );
+  const [firstPromptGlow, setFirstPromptGlow] = useState(false);
+  const glowTimerRef = useRef(null);
   const [uiSettings, setUiSettings] = useState(() => {
     try {
       const raw = window.localStorage.getItem(UI_SETTINGS_STORAGE_KEY);
@@ -399,6 +561,13 @@ function App() {
   }, [auth.token, auth.user, historySearch]);
 
   useEffect(() => {
+    const media = window.matchMedia("(min-width: 768px)");
+    const syncMenu = (event) => setIsHistoryOpen(event.matches);
+    media.addEventListener("change", syncMenu);
+    return () => media.removeEventListener("change", syncMenu);
+  }, []);
+
+  useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isLoading]);
 
@@ -424,7 +593,9 @@ function App() {
         return;
       }
       setIsSettingsOpen(false);
-      setIsHistoryOpen(false);
+      if (window.innerWidth < 768) {
+        setIsHistoryOpen(false);
+      }
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
@@ -500,7 +671,7 @@ function App() {
           sentAt: item.created_at,
         })),
       );
-      setIsHistoryOpen(false);
+      closeHistoryOnMobile();
     } catch {
       // ignore
     }
@@ -577,7 +748,7 @@ function App() {
   function openSettings(tab = "general") {
     setSettingsInitialTab(tab);
     setIsSettingsOpen(true);
-    setIsHistoryOpen(false);
+    closeHistoryOnMobile();
   }
 
   function handleUiSettingsChange(patch) {
@@ -594,6 +765,12 @@ function App() {
 
   function toggleHistory() {
     setIsHistoryOpen((current) => !current);
+  }
+
+  function closeHistoryOnMobile() {
+    if (window.innerWidth < 768) {
+      setIsHistoryOpen(false);
+    }
   }
 
   function handleAuthenticated({ token, user }) {
@@ -662,6 +839,11 @@ function App() {
 
     const currentRequest = requestId.current + 1;
     requestId.current = currentRequest;
+    if (messages.length === 0) {
+      setFirstPromptGlow(true);
+      if (glowTimerRef.current) window.clearTimeout(glowTimerRef.current);
+      glowTimerRef.current = window.setTimeout(() => setFirstPromptGlow(false), 3200);
+    }
     setMessages((current) => [...current, { role: "user", text: message, sentAt: new Date().toISOString() }]);
     setInputValue("");
     clearSelectedFile();
@@ -832,6 +1014,10 @@ function App() {
     );
   }
 
+  const activeWallpaperClass = `olympia-wallpaper-${uiSettings.chatWallpaper || "performance"}`;
+  const firstName = String(auth.user?.nom || "").trim().split(/\s+/)[0] || "Athlète";
+  const isChatView = activeView === "chat";
+
   return (
     <div
       className="relative flex h-dvh w-full max-w-full select-none overflow-hidden bg-[#0a0a0a] text-white"
@@ -840,145 +1026,20 @@ function App() {
       {uiSettings.ambientGlow ? (
         <>
           <div
-            className="pointer-events-none absolute left-[-8rem] top-1/3 z-0 h-[28rem] w-[28rem] rounded-full bg-cyan-900/10 blur-[120px]"
+            className="pointer-events-none absolute left-[-8rem] top-1/4 z-0 h-[28rem] w-[28rem] rounded-full bg-red-950/25 blur-[130px]"
             aria-hidden="true"
           />
           <div
-            className="pointer-events-none absolute right-[-6rem] top-1/4 z-0 h-[32rem] w-[32rem] rounded-full bg-red-900/20 blur-[120px]"
+            className="pointer-events-none absolute right-[-6rem] top-1/3 z-0 h-[30rem] w-[30rem] rounded-full bg-red-900/15 blur-[130px]"
             aria-hidden="true"
           />
         </>
       ) : null}
 
-      <aside
-        className="z-30 flex h-full w-16 shrink-0 flex-col justify-between border-r border-white/[0.06] bg-[#0b0d10]/90 py-5 backdrop-blur-xl md:w-60 md:px-4"
-        aria-label="Navigation"
-      >
-        <div className="flex flex-col items-center gap-7 md:items-stretch">
-          <div className="flex flex-col items-center gap-2 md:flex-row md:items-center md:gap-3 md:px-1">
-            <OlympicRings />
-            <div className="hidden min-w-0 md:block">
-              <p className="font-serif text-xl font-light italic leading-none text-white" style={DISPLAY_FONT}>
-                Olympia
-              </p>
-              <p className="mt-1 truncate text-[9px] font-semibold uppercase tracking-[0.18em] text-gray-500">
-                L'intelligence du mouvement
-              </p>
-            </div>
-          </div>
-
-          <nav className="flex w-full flex-col items-center gap-2 md:items-stretch" aria-label="Votre espace">
-            <p className="hidden px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-gray-500 md:block">
-              Votre espace
-            </p>
-
-            <button
-              type="button"
-              onClick={handleNewChat}
-              className={`relative flex items-center justify-center gap-3 rounded-xl p-2.5 text-sm font-medium transition-all md:justify-start md:px-3 ${
-                activeView === "chat" && !isHistoryOpen
-                  ? "bg-white/[0.06] text-white"
-                  : "text-gray-400 hover:bg-white/[0.04] hover:text-white"
-              }`}
-              aria-label="Coach IA"
-              title="Coach IA"
-            >
-              {activeView === "chat" && !isHistoryOpen ? (
-                <span className="absolute left-0 top-2 bottom-2 hidden w-0.5 rounded-full bg-red-500 md:block" aria-hidden="true" />
-              ) : null}
-              <Plus size={18} strokeWidth={1.75} className={activeView === "chat" && !isHistoryOpen ? "text-red-400" : ""} />
-              <span className="hidden md:inline">Coach IA</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setActiveView("program");
-                setIsHistoryOpen(false);
-              }}
-              className={`relative flex items-center justify-center gap-3 rounded-xl p-2.5 text-sm font-medium transition-all md:justify-start md:px-3 ${
-                activeView === "program"
-                  ? "bg-white/[0.06] text-white"
-                  : "text-gray-400 hover:bg-white/[0.04] hover:text-white"
-              }`}
-              aria-label="Programmes"
-              title="Programmes"
-            >
-              {activeView === "program" ? (
-                <span className="absolute left-0 top-2 bottom-2 hidden w-0.5 rounded-full bg-red-500 md:block" aria-hidden="true" />
-              ) : null}
-              <Dumbbell size={18} strokeWidth={1.75} className={activeView === "program" ? "text-red-400" : ""} />
-              <span className="hidden md:inline">Programmes</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={toggleHistory}
-              className={`relative flex items-center justify-center gap-3 rounded-xl p-2.5 text-sm font-medium transition-all md:justify-start md:px-3 ${
-                isHistoryOpen
-                  ? "bg-white/[0.06] text-white"
-                  : "text-gray-400 hover:bg-white/[0.04] hover:text-white"
-              }`}
-              aria-label="Discussions"
-              aria-expanded={isHistoryOpen}
-              title="Discussions"
-            >
-              {isHistoryOpen ? (
-                <span className="absolute left-0 top-2 bottom-2 hidden w-0.5 rounded-full bg-red-500 md:block" aria-hidden="true" />
-              ) : null}
-              <Clock size={18} strokeWidth={1.75} className={isHistoryOpen ? "text-red-400" : ""} />
-              <span className="hidden md:inline">Discussions</span>
-              {conversations.length > 0 ? (
-                <span className="ml-auto hidden rounded-full bg-white/10 px-1.5 py-0.5 text-[10px] font-medium text-gray-300 md:inline">
-                  {conversations.length}
-                </span>
-              ) : null}
-            </button>
-          </nav>
-        </div>
-
-        <div className="flex flex-col items-center gap-3 md:items-stretch">
-          <button
-            type="button"
-            onClick={() => openSettings("general")}
-            className={`flex items-center justify-center gap-3 rounded-xl p-2.5 text-sm font-medium transition-all md:justify-start md:px-3 ${
-              isSettingsOpen ? "bg-white/[0.08] text-white" : "text-gray-400 hover:bg-white/[0.04] hover:text-white"
-            }`}
-            aria-label="Paramètres"
-            aria-expanded={isSettingsOpen}
-            title="Paramètres"
-          >
-            <Settings size={18} strokeWidth={1.75} />
-            <span className="hidden md:inline">Paramètres</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => openSettings("profile")}
-            className="flex w-full items-center justify-center gap-2.5 rounded-2xl border border-white/[0.07] bg-white/[0.03] p-1.5 transition-colors hover:border-white/15 hover:bg-white/[0.07] md:justify-start md:px-2.5 md:py-2"
-            aria-label="Profil et paramètres du compte"
-            title="Profil et compte"
-          >
-            <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-600 text-xs font-semibold text-white">
-              {getInitials(auth.user?.nom)}
-              {!auth.user?.email_verified ? (
-                <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#0b0d10] bg-amber-400" />
-              ) : null}
-            </span>
-            <span className="hidden min-w-0 flex-1 text-left md:block">
-              <span className="block truncate text-xs font-medium text-white">
-                {auth.user?.nom || "Athlète"}
-              </span>
-              <span className="block truncate text-[10px] text-gray-500">
-                Profil & Compte
-              </span>
-            </span>
-          </button>
-        </div>
-      </aside>
-
       <HistorySidebar
         isOpen={isHistoryOpen}
+        activeView={activeView}
+        user={auth.user}
         conversations={conversations}
         activeConversationId={activeConversationId}
         isLoading={isHistoryLoading}
@@ -987,230 +1048,385 @@ function App() {
         onClose={() => setIsHistoryOpen(false)}
         onNewChat={() => {
           handleNewChat();
-          setIsHistoryOpen(false);
+          closeHistoryOnMobile();
         }}
+        onSelectView={(view) => {
+          setActiveView(view);
+          closeHistoryOnMobile();
+        }}
+        onOpenSettings={(tab) => openSettings(tab)}
         onSelectConversation={handleSelectConversation}
         onRenameConversation={handleRenameConversation}
         onTogglePinConversation={handleTogglePinConversation}
         onDeleteConversation={handleDeleteConversation}
       />
 
-      <main className="relative z-10 flex h-[100dvh] min-w-0 flex-1 flex-col overflow-hidden">
-        {activeView === "program" ? (
-          <ProgramsView
-            apiBaseUrl={API_BASE_URL}
-            token={auth.token}
-            onUnauthorized={handleLogout}
-            onBackToChat={() => setActiveView("chat")}
-            onAskCoach={(promptText) => {
-              setActiveView("chat");
-              handleSend(promptText);
-            }}
+      <main
+        className={`relative z-10 flex h-dvh min-w-0 flex-1 flex-col overflow-hidden ${
+          isChatView ? activeWallpaperClass : ""
+        }`}
+      >
+        {/* Aurore rouge d'accueil (+ jeu de lumière rouge façon Gemini lors d'une demande) */}
+        {isChatView && (messages.length === 0 || firstPromptGlow || isLoading) ? (
+          <div
+            className={`olympia-aurora ${firstPromptGlow || isLoading ? "olympia-aurora--sweep" : ""}`}
+            aria-hidden="true"
           />
-        ) : (
-        <div className="mx-auto flex h-full w-full min-w-0 max-w-4xl flex-col px-4 md:px-8">
-        <header className="flex w-full shrink-0 items-start justify-between pt-4 md:pt-6">
-          <div>
-            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-red-500">Préparation physique</p>
-            <h1 className="font-serif text-5xl font-light italic" style={DISPLAY_FONT}>
+        ) : null}
+
+        {/* Barre supérieure commune (Coach IA + Programmes), adaptée mobile / ordinateur */}
+        <header className="relative z-20 flex w-full shrink-0 items-center justify-between gap-2 px-3 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] md:px-6 md:pt-4">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <button
+              type="button"
+              onClick={toggleHistory}
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-gray-200 backdrop-blur-md transition-colors hover:bg-white/[0.1] hover:text-white ${
+                isHistoryOpen ? "md:hidden" : ""
+              }`}
+              aria-label="Ouvrir le menu et l'historique"
+              aria-expanded={isHistoryOpen}
+              title="Menu & historique"
+            >
+              <MenuTwoLinesIcon />
+            </button>
+
+            <span
+              className={`truncate font-serif text-2xl font-light italic leading-none text-white md:text-3xl ${
+                isHistoryOpen ? "md:hidden" : ""
+              }`}
+              style={DISPLAY_FONT}
+            >
               Olympia
-            </h1>
+            </span>
+
+            {isChatView ? (
+              <span
+                className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap text-[11px] font-medium text-emerald-500 sm:inline-flex"
+                title="Coach IA actif"
+              >
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" aria-hidden="true" />
+                En ligne
+              </span>
+            ) : null}
           </div>
-          <div className="flex items-center gap-2">
+
+          <div className="flex shrink-0 items-center gap-1.5 md:gap-2">
+            {isChatView ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveView("program");
+                  closeHistoryOnMobile();
+                }}
+                className={`shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-2 text-xs font-medium text-gray-200 backdrop-blur-md transition-colors hover:bg-white/[0.1] hover:text-white ${
+                  isHistoryOpen ? "hidden" : "hidden md:inline-flex"
+                }`}
+              >
+                <Dumbbell size={14} strokeWidth={1.8} className="text-red-400" aria-hidden="true" />
+                Programmes
+              </button>
+            ) : null}
+
             {!auth.user?.email_verified ? (
               <button
                 type="button"
                 onClick={() => openSettings("security")}
-                className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-200 transition-colors hover:bg-amber-500/20"
+                className="hidden shrink-0 whitespace-nowrap rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-[11px] font-medium text-amber-200 transition-colors hover:bg-amber-500/20 sm:inline-flex"
               >
                 Vérifier mon e-mail
               </button>
             ) : null}
-            <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-gray-300">
-              <span className="h-2 w-2 rounded-full bg-green-500" aria-hidden="true" />
-              Coach en ligne
-            </div>
+
+            <button
+              type="button"
+              onClick={handleNewChat}
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-gray-200 backdrop-blur-md transition-colors hover:bg-white/[0.1] hover:text-white ${
+                isHistoryOpen ? "md:hidden" : ""
+              }`}
+              aria-label="Nouvelle discussion"
+              title="Nouvelle discussion"
+            >
+              <SquarePen size={17} strokeWidth={1.75} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openSettings("profile")}
+              className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-600 text-xs font-semibold text-white shadow-inner transition-transform hover:scale-105"
+              aria-label="Profil et paramètres"
+              title={auth.user?.nom || "Profil & Compte"}
+            >
+              {getInitials(auth.user?.nom)}
+              {!auth.user?.email_verified ? (
+                <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#0a0a0a] bg-amber-400" />
+              ) : null}
+            </button>
           </div>
         </header>
 
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-        {messages.length === 0 ? (
-          <section className="grid w-full grid-cols-2 gap-2 py-3 md:my-auto md:gap-4 md:py-4" aria-label="Suggestions">
-            {SUGGESTIONS.map((suggestion) => {
-              const Icon = suggestion.icon;
-              return (
-                <button
-                  key={suggestion.title}
-                  type="button"
-                  onClick={() => handleSend(suggestion.subtitle)}
-                  className="cursor-pointer rounded-2xl border border-white/[0.05] bg-white/[0.03] p-3 text-left text-sm backdrop-blur-md transition-all hover:bg-white/[0.05] md:min-h-[120px] md:rounded-3xl md:p-6"
-                >
-                  <Icon className="h-4 w-4 text-red-500 md:h-[22px] md:w-[22px]" size={22} strokeWidth={1.75} aria-hidden="true" />
-                  <h2 className="mt-2 text-sm text-white md:mt-4 md:text-base">{suggestion.title}</h2>
-                  <p className="mt-1 line-clamp-3 text-xs leading-snug text-gray-400 md:text-sm">{suggestion.subtitle}</p>
-                </button>
-              );
-            })}
-          </section>
-        ) : (
-          <div
-            className={`flex w-full flex-col py-4 ${uiSettings.density === "compact" ? "gap-3" : "gap-6"}`}
-            aria-live="polite"
-            aria-label="Historique de conversation"
-          >
-            {messages.map((message, index) =>
-              message.role === "user" ? (
-                <article key={`${message.role}-${index}`} className="flex min-w-0 justify-end">
-                  <div className="flex w-full min-w-0 max-w-full flex-col items-end gap-1.5 sm:max-w-[80%]">
-                    <div
-                      className={`max-w-full rounded-3xl border border-red-500/20 bg-red-900/20 text-sm font-light leading-relaxed text-gray-100 ${
-                        uiSettings.density === "compact" ? "px-4 py-2" : "px-5 py-3"
-                      }`}
-                    >
-                      <p className="m-0 select-text whitespace-pre-wrap [overflow-wrap:anywhere]">{message.text}</p>
-                    </div>
-                    {uiSettings.showTimestamps && message.sentAt ? (
-                      <time dateTime={message.sentAt} className="px-2 text-[11px] text-gray-500">
-                        {formatMessageTime(message.sentAt)}
-                      </time>
-                    ) : null}
-                  </div>
-                </article>
-              ) : (
-                <article
-                  key={`${message.role}-${index}`}
-                  className="flex min-w-0 justify-start"
-                  role={message.isError ? "alert" : undefined}
-                >
-                  <div className="flex w-full min-w-0 max-w-full flex-col gap-3 sm:max-w-[80%]">
-                    <div
-                      className={`max-w-full rounded-3xl border border-white/[0.05] bg-white/[0.03] text-sm leading-relaxed text-gray-200 backdrop-blur-md ${
-                        uiSettings.density === "compact" ? "px-4 py-2" : "px-5 py-3"
-                      }`}
-                    >
-                      {message.isError ? (
-                        <p className="m-0 select-text whitespace-pre-wrap text-red-400 [overflow-wrap:anywhere]">{message.text}</p>
-                      ) : (
-                        <OlympiaMarkdown text={message.text} />
-                      )}
-                    </div>
-                    {uiSettings.showTimestamps && message.sentAt ? (
-                      <time dateTime={message.sentAt} className="-mt-1 px-2 text-[11px] text-gray-500">
-                        {formatMessageTime(message.sentAt)}
-                      </time>
-                    ) : null}
-                    {uiSettings.smartReplies && index === messages.length - 1 && pendingQuestions.length > 0 ? (
-                      <div className="flex w-full min-w-0 flex-col gap-2">
-                        {pendingQuestions.map((question, questionIndex) => (
-                          <input
-                            key={`${questionIndex}-${question}`}
-                            type="text"
-                            value={smartAnswers[questionIndex] ?? ""}
-                            onChange={(event) =>
-                              setSmartAnswers((current) => ({
-                                ...current,
-                                [questionIndex]: event.target.value,
-                              }))
-                            }
-                            onKeyDown={(event) => {
-                              if (event.key === "Enter") {
-                                event.preventDefault();
-                                composeAndSend(inputValue);
-                              }
-                            }}
-                            placeholder={questionPlaceholder(question)}
-                            aria-label={questionPlaceholder(question)}
-                            className="min-h-12 w-full max-w-full rounded-full border border-white/10 bg-white/[0.06] px-4 text-base text-white shadow-sm placeholder:text-gray-500 focus:border-white/25 focus:outline-none md:min-h-11 md:text-sm"
-                          />
-                        ))}
-                      </div>
-                    ) : null}
-                  </div>
-                </article>
-              ),
-            )}
-            {isLoading ? (
-              <article className="flex justify-start" role="status" aria-label="Olympia réfléchit">
-                <div className="rounded-3xl border border-white/[0.06] bg-white/[0.03] px-5 py-3.5 backdrop-blur-md">
-                  <OlympicRingsThinking />
-                </div>
-              </article>
-            ) : null}
-            <div ref={messagesEndRef} />
-          </div>
-        )}
-        </div>
-
-        <form className="flex-shrink-0 w-full min-w-0 bg-[#0a0a0a]/80 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-md" onSubmit={onSubmit}>
-          {selectedFile ? (
-            <div className="mb-3 flex w-fit items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-3 py-1 text-sm text-gray-300">
-              <Paperclip size={14} aria-hidden="true" />
-              <span className="max-w-[16rem] truncate">{selectedFile.name}</span>
-              <button
-                type="button"
-                onClick={clearSelectedFile}
-                className="text-gray-400 transition-colors hover:text-white"
-                aria-label="Retirer le fichier"
-              >
-                <X size={14} />
-              </button>
-            </div>
-          ) : null}
-          <div className="flex w-full min-w-0 items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] p-1.5 shadow-lg backdrop-blur-xl md:gap-3 md:p-2">
-            <input ref={fileInputRef} type="file" className="hidden" onChange={handleFileSelect} />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="ml-2 shrink-0 text-gray-400 transition-colors hover:text-white md:ml-4"
-              aria-label="Pièce jointe"
-            >
-              <Paperclip size={18} strokeWidth={1.75} />
-            </button>
-            <label htmlFor="chat-input" className="sr-only">
-              Votre message
-            </label>
-            <input
-              id="chat-input"
-              name="message"
-              type="text"
-              value={inputValue}
-              onChange={(event) => setInputValue(event.target.value)}
-              onKeyDown={(event) => {
-                if (uiSettings.sendKey === "ctrl+enter" && event.key === "Enter" && !event.ctrlKey && !event.metaKey) {
-                  event.preventDefault();
-                } else if (uiSettings.sendKey === "ctrl+enter" && event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-                  event.preventDefault();
-                  composeAndSend(inputValue);
-                }
-              }}
-              placeholder={
-                uiSettings.sendKey === "ctrl+enter"
-                  ? "Demandez à Olympia... (Ctrl+Entrée pour envoyer)"
-                  : "Demandez à Olympia..."
-              }
-              className="min-h-12 min-w-0 flex-1 select-text bg-transparent text-base text-white placeholder-gray-500 focus:outline-none md:min-h-10 md:text-sm"
-            />
-            <AudioRecorder
-              compact
+        {!isChatView ? (
+          <div className="relative z-10 min-h-0 flex-1 overflow-hidden">
+            <ProgramsView
               apiBaseUrl={API_BASE_URL}
               token={auth.token}
               onUnauthorized={handleLogout}
-              onTranscriptionResult={(transcribed) =>
-                setInputValue((current) => (current.trim() ? `${current.trim()} ${transcribed}` : transcribed))
-              }
+              onBackToChat={() => setActiveView("chat")}
+              onAskCoach={(promptText) => {
+                setActiveView("chat");
+                handleSend(promptText);
+              }}
             />
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-red-600/90 text-white transition-colors hover:bg-red-500 disabled:opacity-40 md:h-10 md:w-10"
-              aria-label="Envoyer"
-            >
-              <ArrowUp size={18} strokeWidth={2} />
-            </button>
           </div>
-          <p className="mt-3 text-center text-[10px] text-gray-500">Olympia peut se tromper...</p>
-        </form>
-        </div>
+        ) : (
+          <>
+            {/* Zone de messages scrollable */}
+            <div className="relative z-10 flex min-h-0 flex-1 flex-col overflow-y-auto px-3 md:px-6">
+              <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col">
+                {messages.length === 0 ? (
+                  <div className="my-auto flex w-full flex-col items-center gap-7 py-6 md:gap-9">
+                    <div className="flex flex-col items-center text-center">
+                      <img
+                        src="/olympia-logo.svg"
+                        alt="Olympia"
+                        className="olympia-logo-hero h-28 w-28 sm:h-32 sm:w-32 md:h-40 md:w-40"
+                        draggable={false}
+                      />
+                      <h1
+                        className="mt-5 font-serif text-4xl font-light italic leading-tight text-white sm:text-5xl"
+                        style={DISPLAY_FONT}
+                      >
+                        Prêt, {firstName} ?
+                      </h1>
+                      <p className="mt-2 max-w-sm text-xs leading-relaxed text-gray-400 sm:text-sm">
+                        Parle-moi de ta forme, d'un objectif ou d'une séance du jour.
+                      </p>
+                    </div>
+
+                    <section className="grid w-full grid-cols-2 gap-2.5 md:gap-3.5" aria-label="Suggestions">
+                      {SUGGESTIONS.map((suggestion) => {
+                        const Icon = suggestion.icon;
+                        return (
+                          <button
+                            key={suggestion.title}
+                            type="button"
+                            onClick={() => handleSend(suggestion.subtitle)}
+                            className="olympia-bubble-assistant cursor-pointer rounded-2xl p-3.5 text-left text-sm transition-transform hover:scale-[1.015] md:rounded-3xl md:p-5"
+                          >
+                            <Icon className="h-4 w-4 text-red-500 md:h-5 md:w-5" strokeWidth={1.8} aria-hidden="true" />
+                            <h2 className="mt-2.5 text-sm font-medium text-white md:mt-3 md:text-base">
+                              {suggestion.title}
+                            </h2>
+                            <p className="mt-1 line-clamp-2 text-xs leading-snug text-gray-400 md:text-[13px]">
+                              {suggestion.subtitle}
+                            </p>
+                          </button>
+                        );
+                      })}
+                    </section>
+                  </div>
+                ) : (
+                  <div
+                    className={`flex w-full flex-col py-4 md:py-6 ${uiSettings.density === "compact" ? "gap-3.5" : "gap-5 md:gap-6"}`}
+                    aria-live="polite"
+                    aria-label="Historique de conversation"
+                  >
+                    {messages.map((message, index) => {
+                      if (message.role === "user") {
+                        const parsed = parseStructuredUserMessage(message.text);
+                        const segments =
+                          parsed.quotes.length > 0
+                            ? [
+                                ...parsed.quotes.map((item) => ({ question: item.question, text: item.answer })),
+                                ...(parsed.general ? [{ question: null, text: parsed.general }] : []),
+                              ]
+                            : [{ question: null, text: message.text }];
+                        return (
+                          <article key={`${message.role}-${index}`} className="flex min-w-0 justify-end">
+                            <div className="flex w-full min-w-0 max-w-[88%] flex-col items-end gap-2 sm:max-w-[78%]">
+                              {segments.map((segment, segIndex) => (
+                                <div key={segIndex} className="flex max-w-full flex-col items-end gap-1">
+                                  {segment.question ? (
+                                    <div className="flex max-w-full items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.05] px-3 py-1 text-[11px] text-gray-400 backdrop-blur-md">
+                                      <CornerUpLeft size={11} strokeWidth={2} className="shrink-0 text-red-400" aria-hidden="true" />
+                                      <span className="truncate">{segment.question}</span>
+                                    </div>
+                                  ) : null}
+                                  <div
+                                    className={`olympia-bubble-user max-w-full rounded-3xl rounded-br-lg text-[15px] font-normal leading-relaxed text-white ${
+                                      uiSettings.density === "compact" ? "px-4 py-2.5" : "px-5 py-3"
+                                    }`}
+                                  >
+                                    <p className="m-0 select-text whitespace-pre-wrap [overflow-wrap:anywhere]">
+                                      {segment.text}
+                                    </p>
+                                  </div>
+                                </div>
+                              ))}
+                              {uiSettings.showTimestamps && message.sentAt ? (
+                                <time dateTime={message.sentAt} className="px-2 text-[11px] text-gray-500">
+                                  {formatMessageTime(message.sentAt)}
+                                </time>
+                              ) : null}
+                            </div>
+                          </article>
+                        );
+                      }
+
+                      return (
+                        <article
+                          key={`${message.role}-${index}`}
+                          className="flex min-w-0 justify-start"
+                          role={message.isError ? "alert" : undefined}
+                        >
+                          <div className="flex w-full min-w-0 max-w-[92%] flex-col gap-2.5 sm:max-w-[82%]">
+                            <div
+                              className={`olympia-bubble-assistant max-w-full rounded-3xl rounded-bl-lg text-gray-100 ${
+                                uiSettings.density === "compact" ? "px-4 py-2.5" : "px-5 py-4"
+                              }`}
+                            >
+                              {message.isError ? (
+                                <p className="m-0 select-text whitespace-pre-wrap text-sm text-red-400 [overflow-wrap:anywhere]">
+                                  {message.text}
+                                </p>
+                              ) : (
+                                <>
+                                  <OlympiaMarkdown text={message.text} />
+                                  <OlympiaMessageActions text={message.text} />
+                                </>
+                              )}
+                            </div>
+                            {uiSettings.showTimestamps && message.sentAt ? (
+                              <time dateTime={message.sentAt} className="-mt-1 px-2 text-[11px] text-gray-500">
+                                {formatMessageTime(message.sentAt)}
+                              </time>
+                            ) : null}
+                            {uiSettings.smartReplies && index === messages.length - 1 && pendingQuestions.length > 0 ? (
+                              <div className="flex w-full min-w-0 flex-col gap-2">
+                                {pendingQuestions.map((question, questionIndex) => (
+                                  <label
+                                    key={`${questionIndex}-${question}`}
+                                    className="olympia-bubble-assistant block cursor-text rounded-2xl px-4 py-2.5 transition-colors focus-within:border-red-400/40"
+                                  >
+                                    <span className="flex items-start gap-1.5 text-[12px] leading-snug text-gray-400">
+                                      <CornerUpLeft size={12} strokeWidth={2} className="mt-0.5 shrink-0 text-red-400" aria-hidden="true" />
+                                      <span className="line-clamp-2">{question}</span>
+                                    </span>
+                                    <input
+                                      type="text"
+                                      value={smartAnswers[questionIndex] ?? ""}
+                                      onChange={(event) =>
+                                        setSmartAnswers((current) => ({
+                                          ...current,
+                                          [questionIndex]: event.target.value,
+                                        }))
+                                      }
+                                      onKeyDown={(event) => {
+                                        if (event.key === "Enter") {
+                                          event.preventDefault();
+                                          composeAndSend(inputValue);
+                                        }
+                                      }}
+                                      placeholder="Ta réponse…"
+                                      aria-label={questionPlaceholder(question)}
+                                      className="mt-1.5 w-full bg-transparent text-base text-white placeholder:text-gray-500 focus:outline-none md:text-sm"
+                                    />
+                                  </label>
+                                ))}
+                              </div>
+                            ) : null}
+                          </div>
+                        </article>
+                      );
+                    })}
+                    {isLoading ? (
+                      <article className="flex justify-start px-1 py-2" role="status" aria-label="Olympia réfléchit">
+                        <OlympicRingsThinking />
+                      </article>
+                    ) : null}
+                    <div ref={messagesEndRef} />
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Zone de saisie flottante */}
+            <form
+              className="relative z-20 mx-auto w-full max-w-3xl flex-shrink-0 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 md:px-6"
+              onSubmit={onSubmit}
+            >
+              {selectedFile ? (
+                <div className="olympia-bubble-assistant mb-2.5 flex w-fit items-center gap-2 rounded-full px-3.5 py-1.5 text-xs text-gray-200">
+                  <Paperclip size={13} aria-hidden="true" />
+                  <span className="max-w-[14rem] truncate">{selectedFile.name}</span>
+                  <button
+                    type="button"
+                    onClick={clearSelectedFile}
+                    className="text-gray-400 transition-colors hover:text-white"
+                    aria-label="Retirer le fichier"
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+              ) : null}
+              <div
+                className={`olympia-bubble-assistant flex w-full min-w-0 items-center gap-2 rounded-full p-1.5 transition-shadow md:gap-3 md:p-2 ${
+                  firstPromptGlow || isLoading ? "olympia-composer-active" : ""
+                }`}
+              >
+                <input ref={fileInputRef} type="file" className="hidden" onChange={handleFileSelect} />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="ml-2 shrink-0 text-gray-300 transition-colors hover:text-white md:ml-3"
+                  aria-label="Pièce jointe"
+                >
+                  <Paperclip size={18} strokeWidth={1.75} />
+                </button>
+                <label htmlFor="chat-input" className="sr-only">
+                  Votre message
+                </label>
+                <input
+                  id="chat-input"
+                  name="message"
+                  type="text"
+                  value={inputValue}
+                  onChange={(event) => setInputValue(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (uiSettings.sendKey === "ctrl+enter" && event.key === "Enter" && !event.ctrlKey && !event.metaKey) {
+                      event.preventDefault();
+                    } else if (uiSettings.sendKey === "ctrl+enter" && event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+                      event.preventDefault();
+                      composeAndSend(inputValue);
+                    }
+                  }}
+                  placeholder={
+                    uiSettings.sendKey === "ctrl+enter"
+                      ? "Demandez à Olympia... (Ctrl+Entrée)"
+                      : "Demandez à Olympia..."
+                  }
+                  className="min-h-11 min-w-0 flex-1 select-text bg-transparent text-base text-white placeholder:text-gray-400 focus:outline-none md:min-h-10 md:text-sm"
+                />
+                <AudioRecorder
+                  compact
+                  apiBaseUrl={API_BASE_URL}
+                  token={auth.token}
+                  onUnauthorized={handleLogout}
+                  onTranscriptionResult={(transcribed) =>
+                    setInputValue((current) => (current.trim() ? `${current.trim()} ${transcribed}` : transcribed))
+                  }
+                />
+                <button
+                  type="submit"
+                  disabled={isLoading}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-600 text-white shadow-[0_0_20px_rgba(220,38,38,0.4)] transition-all hover:bg-red-500 disabled:opacity-40 md:h-10 md:w-10"
+                  aria-label="Envoyer"
+                >
+                  <ArrowUp size={18} strokeWidth={2.2} />
+                </button>
+              </div>
+              <p className="mt-2 text-center text-[10px] text-gray-500">Olympia peut se tromper...</p>
+            </form>
+          </>
         )}
       </main>
 
